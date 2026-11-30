@@ -104,7 +104,7 @@ void Image::readBmpHeader(uint8_t *buf, bitmapHeader *_h)
             totalColors = (1ULL << _h->color);
 
         memcpy(paletteRGB, buf + 53, totalColors * 4);
-        memset(palette, 0, sizeof palette);
+        memset(palette, 0, 128);
 
         for (int i = 0; i < totalColors; ++i)
         {
@@ -180,7 +180,7 @@ bool Image::drawBitmapFromSd(SdFile *p, int x, int y, bool dither, bool invert)
     {
         int16_t n = ROWSIZE(w, c);
         p->read(pixelBuffer, n);
-        displayBmpLine(x, y + i, &bmpHeader, dither, invert);
+        displayBmpLine(x, y + bmpHeader.height - 1 - i, &bmpHeader, dither, invert);
     }
     return 1;
 }
@@ -294,7 +294,7 @@ bool Image::drawBitmapFromBuffer(uint8_t *buf, int x, int y, bool dither, bool i
     for (int i = 0; i < bmpHeader.height; ++i)
     {
         memcpy(pixelBuffer, bufferPtr, ROWSIZE(bmpHeader.width, bmpHeader.color));
-        displayBmpLine(x, y + i, &bmpHeader, dither, invert);
+        displayBmpLine(x, y + bmpHeader.height - 1 - i, &bmpHeader, dither, invert);
         bufferPtr += ROWSIZE(bmpHeader.width, bmpHeader.color);
     }
     return 1;
@@ -326,8 +326,11 @@ void Image::displayBmpLine(int16_t x, int16_t y, bitmapHeader *bmpHeader, bool d
         switch (c)
         {
         case 1: {
-            _inkplate->drawPixel(x + j, (h - y - 1),
-                                 (invert ^ (palette[0] > palette[1])) ^ !!(pixelBuffer[j >> 3] & (1 << (7 - (j & 7)))));
+            uint8_t px  = !!(pixelBuffer[j >> 3] & (1 << (7 - (j & 7))));
+            uint8_t val = px ? (palette[0] & 0x0F) : (palette[0] >> 4);
+            if (invert) val = 7 - val;
+            if (_inkplate->getDisplayMode() == INKPLATE_1BIT) val = (~val >> 2) & 1;
+            _inkplate->drawPixel(x + j, y, val);
 
             break;
         }
@@ -342,12 +345,12 @@ void Image::displayBmpLine(int16_t x, int16_t y, bitmapHeader *bmpHeader, bool d
                 val = (palette[px >> 1] & (px & 1 ? 0x0F : 0xF0)) >> (px & 1 ? 0 : 4);
 
             if (invert)
-                val = val ^ 1;
+                val = 7 - val;
 
             if (_inkplate->getDisplayMode() == INKPLATE_1BIT)
                 val = (~val >> 2) & 1;
 
-            _inkplate->drawPixel(x + j, (h - y - 1), val);
+            _inkplate->drawPixel(x + j, y, val);
             break;
         }
 
@@ -361,12 +364,12 @@ void Image::displayBmpLine(int16_t x, int16_t y, bitmapHeader *bmpHeader, bool d
                 val = (palette[px >> 1] & (px & 1 ? 0x0F : 0xF0)) >> (px & 1 ? 0 : 4);
 
             if (invert)
-                val = val ^ 1;
+                val = 7 - val;
 
             if (_inkplate->getDisplayMode() == INKPLATE_1BIT)
                 val = (~val >> 2) & 1;
 
-            _inkplate->drawPixel(x + j, (h - y - 1), val);
+            _inkplate->drawPixel(x + j, y, val);
             break;
         }
 
@@ -385,12 +388,12 @@ void Image::displayBmpLine(int16_t x, int16_t y, bitmapHeader *bmpHeader, bool d
                 val = RGB3BIT(r, g, b);
 
             if (invert)
-                val = val ^ 1;
+                val = 7 - val;
 
             if (_inkplate->getDisplayMode() == INKPLATE_1BIT)
                 val = (~val >> 2) & 1;
 
-            _inkplate->drawPixel(x + j, (h - y - 1), val);
+            _inkplate->drawPixel(x + j, y, val);
             break;
         }
 
@@ -407,12 +410,12 @@ void Image::displayBmpLine(int16_t x, int16_t y, bitmapHeader *bmpHeader, bool d
                 val = RGB3BIT(r, g, b);
 
             if (invert)
-                val = val ^ 1;
+                val = 7 - val;
 
             if (_inkplate->getDisplayMode() == INKPLATE_1BIT)
                 val = (~val >> 2) & 1;
 
-            _inkplate->drawPixel(x + j, (h - y - 1), val);
+            _inkplate->drawPixel(x + j, y, val);
             break;
         }
 
@@ -434,7 +437,7 @@ void Image::displayBmpLine(int16_t x, int16_t y, bitmapHeader *bmpHeader, bool d
             if (_inkplate->getDisplayMode() == INKPLATE_1BIT)
                 val = (~val >> 2) & 1;
 
-            _inkplate->drawPixel(x + j, (h - y - 1), val);
+            _inkplate->drawPixel(x + j, y, val);
             break;
         }
         }
