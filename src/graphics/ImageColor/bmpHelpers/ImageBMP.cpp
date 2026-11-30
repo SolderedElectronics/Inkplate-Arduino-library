@@ -54,18 +54,26 @@ void ImageColor::readBmpHeaderSd(SdFile *_f, bitmapHeader *_h)
     _f->rewind();
     _f->read(header, 55);
 
+    uint32_t dibSize = READ32(header + 14);
     uint16_t color = READ16(header + 28);
     uint32_t totalColors = READ32(header + 46);
 
     if (color <= 8)
     {
-        if (!totalColors)
-            totalColors = (1ULL << color);
+        if (!totalColors || totalColors > 256)
+            totalColors = (1UL << color);
 
-        uint8_t *buff = (uint8_t *)ps_malloc(totalColors * 4 + 100);
+        // Palette starts right after the DIB header, its size depends on the header version
+        uint32_t len = 14 + dibSize + totalColors * 4;
+        uint8_t *buff = (uint8_t *)ps_malloc(len);
+        if (!buff)
+        {
+            _h->signature = 0;
+            return;
+        }
 
         _f->rewind();
-        _f->read(buff, totalColors * 4 + 100);
+        _f->read(buff, len);
 
         readBmpHeader(buff, _h);
         free(buff);
@@ -97,32 +105,24 @@ void ImageColor::readBmpHeader(uint8_t *buf, bitmapHeader *_h)
 
     uint32_t totalColors = READ32(buf + 46);
 
-    uint8_t paletteRGB[1024];
-
     if (_h->color <= 8)
     {
-        if (!totalColors)
-            totalColors = (1ULL << _h->color);
+        if (!totalColors || totalColors > 256)
+            totalColors = (1UL << _h->color);
 
-        memcpy(paletteRGB, buf + 53, totalColors * 4);
+        // BGRA entries right after the DIB header (40 bytes for BITMAPINFOHEADER, 124 for V5)
+        const uint8_t *pal = buf + 14 + _h->dibHeaderSize;
         memset(palette, 0, 128 * sizeof(uint8_t));
 
-        for (int i = 0; i < totalColors; ++i)
+        for (uint32_t i = 0; i < totalColors; ++i)
         {
-            uint32_t c = READ32(paletteRGB + (i << 2));
+            uint8_t b = pal[i * 4];
+            uint8_t g = pal[i * 4 + 1];
+            uint8_t r = pal[i * 4 + 2];
 
-#if defined(ARDUINO_INKPLATECOLOR)
-            c = c >> 8;
-            palette[i >> 1] |= findClosestPalette(RED8(c), GREEN8(c), BLUE8(c)) << (i & 1 ? 0 : 4);
-            ditherPalette[i] = c;
-#else
-            uint8_t r = (c & 0xFF000000) >> 24;
-            uint8_t g = (c & 0x00FF0000) >> 16;
-            uint8_t b = (c & 0x0000FF00) >> 8;
-
-            palette[i >> 1] |= RGB3BIT(r, g, b) << (i & 1 ? 0 : 4);
-            ditherPalette[i] = RGB8BIT(r, g, b);
-#endif
+            // Nearest display colour, two 4 bit indexes per byte
+            palette[i >> 1] |= findClosestPalette(r, g, b) << (i & 1 ? 0 : 4);
+            ditherPalette[i] = ((uint32_t)r << 16) | ((uint32_t)g << 8) | b;
         }
     }
 };
@@ -177,8 +177,10 @@ bool ImageColor::drawBitmapFromSd(SdFile *p, int x, int y, bool dither, bool inv
     if (!legalBmp(&bmpHeader))
         return 0;
 
-    int16_t w = bmpHeader.width, h = bmpHeader.height;
+    int16_t w = bmpHeader.width;
     int8_t c = bmpHeader.color;
+    bool topDown = (int32_t)bmpHeader.height < 0;
+    int16_t h = abs((int32_t)bmpHeader.height);
 
     p->seekSet(bmpHeader.startRAW);
     if (dither)
@@ -187,7 +189,7 @@ bool ImageColor::drawBitmapFromSd(SdFile *p, int x, int y, bool dither, bool inv
     {
         int16_t n = ROWSIZE(w, c);
         p->read(pixelBuffer, n);
-        displayBmpLine(x, y + i, &bmpHeader, dither, invert);
+        displayBmpLine(x, y + (topDown ? i : h - 1 - i), i, &bmpHeader, dither, invert);
     }
     return 1;
 }
@@ -297,11 +299,14 @@ bool ImageColor::drawBitmapFromBuffer(uint8_t *buf, int x, int y, bool dither, b
     if (dither)
         memset(ditherBuffer, 0, ditherBufferSizeBytes);
 
+    bool topDown = (int32_t)bmpHeader.height < 0;
+    int16_t h = abs((int32_t)bmpHeader.height);
+
     uint8_t *bufferPtr = buf + bmpHeader.startRAW;
-    for (int i = 0; i < bmpHeader.height; ++i)
+    for (int i = 0; i < h; ++i)
     {
         memcpy(pixelBuffer, bufferPtr, ROWSIZE(bmpHeader.width, bmpHeader.color));
-        displayBmpLine(x, y + i, &bmpHeader, dither, invert);
+        displayBmpLine(x, y + (topDown ? i : h - 1 - i), i, &bmpHeader, dither, invert);
         bufferPtr += ROWSIZE(bmpHeader.width, bmpHeader.color);
     }
     return 1;
@@ -311,9 +316,11 @@ bool ImageColor::drawBitmapFromBuffer(uint8_t *buf, int x, int y, bool dither, b
  * @brief       displayBmpLine function writes one line of horizontal pixels
  *
  * @param       int16_t x
- *              top left x image position
+ *              x position of the line start
  * @param       int16_t y
- *              top left y image position
+ *              screen row of this line
+ * @param       int16_t ditherRow
+ *              row index in read order, keeps the dither buffer rows sequential
  * @param       bitmapHeader *bmpHeader
  *              bitmap header with image data
  * @param       bool dither
@@ -321,72 +328,30 @@ bool ImageColor::drawBitmapFromBuffer(uint8_t *buf, int x, int y, bool dither, b
  * @param       bool invert
  *              1 if using invert, 0 if not
  */
-void ImageColor::displayBmpLine(int16_t x, int16_t y, bitmapHeader *bmpHeader, bool dither, bool invert)
+void ImageColor::displayBmpLine(int16_t x, int16_t y, int16_t ditherRow, bitmapHeader *bmpHeader, bool dither,
+                                bool invert)
 {
     int16_t w = bmpHeader->width;
-    int16_t h = bmpHeader->height;
     int8_t c = bmpHeader->color;
 
     for (int j = 0; j < w; ++j)
     {
+        int16_t idx = -1; // palette index for 1, 4 and 8 bit images
+        uint32_t rgb = 0;
+
         switch (c)
         {
-
-        case 1: {
-
-#if defined(ARDUINO_INKPLATECOLOR)
-            _inkplate->drawPixel(x + j, (h - y - 1),
-                                 (!invert ^ (palette[0] > palette[1])) ^
-                                     !!(pixelBuffer[j >> 3] & (1 << (7 - (j & 7)))));
-#else
-            _inkplate->drawPixel(x + j, (h - y - 1),
-                                 (invert ^ (palette[0] > palette[1])) ^ !!(pixelBuffer[j >> 3] & (1 << (7 - (j & 7)))));
-#endif
+        case 1:
+            idx = (pixelBuffer[j >> 3] >> (7 - (j & 7))) & 1;
             break;
-        }
 
-        case 4: {
-            uint8_t px = pixelBuffer[j >> 1] & (j & 1 ? 0x0F : 0xF0) >> (j & 1 ? 0 : 4);
-            uint8_t val;
-
-            if (dither)
-                val = ditherGetPixelBmp(px, j, y, w, 1);
-            else
-            {
-                val = (palette[px >> 1] & (px & 1 ? 0x0F : 0xF0)) >> (px & 1 ? 0 : 4);
-            }
-#if defined(ARDUINO_INKPLATECOLOR)
-            if (invert)
-                val = 7 - val;
-
-#else
-            if (invert)
-                val = val ^ 1;
-#endif
-            _inkplate->drawPixel(x + j, (h - y - 1), val);
+        case 4:
+            idx = (j & 1) ? (pixelBuffer[j >> 1] & 0x0F) : (pixelBuffer[j >> 1] >> 4);
             break;
-        }
 
-        case 8: {
-            uint8_t px = pixelBuffer[j];
-            uint8_t val;
-
-            if (dither)
-                val = ditherGetPixelBmp(px, j, y, w, 1);
-            else
-            {
-                val = (palette[px >> 1] & (px & 1 ? 0x0F : 0xF0)) >> (px & 1 ? 0 : 4);
-            }
-#if defined(ARDUINO_INKPLATECOLOR)
-            if (invert)
-                val = 7 - val;
-#else
-            if (invert)
-                val = val ^ 1;
-#endif
-            _inkplate->drawPixel(x + j, (h - y - 1), val);
+        case 8:
+            idx = pixelBuffer[j];
             break;
-        }
 
         case 16: {
             uint16_t px = ((uint16_t)pixelBuffer[(j << 1) | 1] << 8) | pixelBuffer[(j << 1)];
@@ -395,73 +360,46 @@ void ImageColor::displayBmpLine(int16_t x, int16_t y, bitmapHeader *bmpHeader, b
             uint8_t r = (uint8_t)(((px & 0x7C00) >> 7) | ((px & 0x7000) >> 12));
             uint8_t g = (uint8_t)(((px & 0x03E0) >> 2) | ((px & 0x0380) >> 7));
             uint8_t b = (uint8_t)(((px & 0x001F) << 3) | ((px & 0x001C) >> 2));
-
-            uint8_t val;
-
-            if (dither)
-                val = ditherGetPixelBmp(((uint32_t)r << 16) | ((uint32_t)g << 8) | ((uint32_t)b), j, y, w, 0);
-            else
-            {
-#if defined(ARDUINO_INKPLATECOLOR)
-                if (invert)
-                    val = 7 - val;
-#else
-                if (invert)
-                    val = val ^ 1;
-#endif
-            }
-
-
-            _inkplate->drawPixel(x + j, (h - y - 1), val);
+            rgb = ((uint32_t)r << 16) | ((uint32_t)g << 8) | b;
             break;
         }
-        case 24: {
-            uint32_t b = pixelBuffer[j * 3];
-            uint32_t g = pixelBuffer[j * 3 + 1];
-            uint32_t r = pixelBuffer[j * 3 + 2];
 
-            uint8_t val;
+        case 24:
+            rgb = ((uint32_t)pixelBuffer[j * 3 + 2] << 16) | ((uint32_t)pixelBuffer[j * 3 + 1] << 8) |
+                  pixelBuffer[j * 3];
+            break;
+
+        case 32:
+            rgb = ((uint32_t)pixelBuffer[j * 4 + 2] << 16) | ((uint32_t)pixelBuffer[j * 4 + 1] << 8) |
+                  pixelBuffer[j * 4];
+            break;
+
+        default:
+            return;
+        }
+
+        uint8_t val;
+        if (idx >= 0 && !dither && !invert)
+        {
+            // Precomputed nearest display colour
+            val = (palette[idx >> 1] >> (idx & 1 ? 0 : 4)) & 0x0F;
+        }
+        else
+        {
+            if (idx >= 0)
+                rgb = ditherPalette[idx];
+
+            // Invert the source colour, then match it like any other colour
+            if (invert)
+                rgb ^= 0xFFFFFF;
 
             if (dither)
-                val = ditherGetPixelBmp((r << 16) | (g << 8) | (b), j, y, w, 0);
+                val = ditherGetPixelBmp(rgb, j, ditherRow, w, 0);
             else
-            {
-                val = findClosestPalette(r, g, b);
-            }
-#if defined(ARDUINO_INKPLATECOLOR)
-            if (invert)
-                val = 7 - val;
-
-#else
-            if (invert)
-                val = val ^ 1;
-#endif
-            _inkplate->drawPixel(x + j, (h - y - 1), val);
-            break;
+                val = findClosestPalette(RED8(rgb), GREEN8(rgb), BLUE8(rgb));
         }
-        case 32: {
-            uint8_t b = pixelBuffer[j * 4];
-            uint8_t g = pixelBuffer[j * 4 + 1];
-            uint8_t r = pixelBuffer[j * 4 + 2];
 
-            uint8_t val;
-
-            if (dither)
-
-                val = ditherGetPixelBmp(((uint32_t)r << 16) | ((uint32_t)g << 8) | ((uint32_t)b), j, y, w, 0);
-            else
-            {
-
-                val = findClosestPalette(r, g, b);
-            }
-#ifndef ARDUINO_INKPLATECOLOR
-            if (invert)
-                val = 7 - val;
-#endif
-            _inkplate->drawPixel(x + j, (h - y - 1), val);
-            break;
-        }
-        }
+        _inkplate->drawPixel(x + j, y, val);
     }
 }
 
@@ -497,7 +435,8 @@ bool ImageColor::drawBmpFromWebAtPosition(const char *url, const Position &posit
     readBmpHeader(buf, &bmpHeader);
 
     uint16_t posX, posY;
-    getPointsForPosition(position, bmpHeader.width, bmpHeader.height, E_INK_WIDTH, E_INK_HEIGHT, &posX, &posY);
+    getPointsForPosition(position, bmpHeader.width, abs((int32_t)bmpHeader.height), _inkplate->width(),
+                         _inkplate->height(), &posX, &posY);
     ret = drawBitmapFromBuffer(buf, posX, posY, dither, invert);
     free(buf);
 
@@ -533,21 +472,24 @@ bool ImageColor::drawBmpFromSdAtPosition(const char *fileName, const Position &p
     if (!legalBmp(&bmpHeader))
         return 0;
 
-    int16_t w = bmpHeader.width, h = bmpHeader.height;
+    int16_t w = bmpHeader.width;
     int8_t c = bmpHeader.color;
+    bool topDown = (int32_t)bmpHeader.height < 0;
+    int16_t h = abs((int32_t)bmpHeader.height);
 
     dat.seekSet(bmpHeader.startRAW);
     if (dither)
         memset(ditherBuffer, 0, ditherBufferSizeBytes);
 
+    // Use the rotated screen size, Spectra boards default to rotation 1
     uint16_t posX, posY;
-    getPointsForPosition(position, bmpHeader.width, bmpHeader.height, E_INK_WIDTH, E_INK_HEIGHT, &posX, &posY);
+    getPointsForPosition(position, w, h, _inkplate->width(), _inkplate->height(), &posX, &posY);
 
     for (int i = 0; i < h; ++i)
     {
         int16_t n = ROWSIZE(w, c);
         dat.read(pixelBuffer, n);
-        displayBmpLine(posX, posY + i, &bmpHeader, dither, invert);
+        displayBmpLine(posX, posY + (topDown ? i : h - 1 - i), i, &bmpHeader, dither, invert);
     }
 
     return 1;

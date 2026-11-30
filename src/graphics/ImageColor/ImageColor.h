@@ -173,7 +173,8 @@ class ImageColor
     void readBmpHeader(uint8_t *buf, bitmapHeader *_h);
     void readBmpHeaderSd(SdFile *_f, bitmapHeader *_h);
 
-    inline void displayBmpLine(int16_t x, int16_t y, bitmapHeader *bmpHeader, bool dither, bool invert);
+    inline void displayBmpLine(int16_t x, int16_t y, int16_t ditherRow, bitmapHeader *bmpHeader, bool dither,
+                               bool invert);
 
     bool drawJpegFromWebAtPosition(const char *url, const Position &position, const bool dither = 0,
                                    const bool invert = 0);
