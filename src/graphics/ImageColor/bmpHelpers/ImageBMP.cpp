@@ -365,13 +365,13 @@ void ImageColor::displayBmpLine(int16_t x, int16_t y, int16_t ditherRow, bitmapH
         }
 
         case 24:
-            rgb = ((uint32_t)pixelBuffer[j * 3 + 2] << 16) | ((uint32_t)pixelBuffer[j * 3 + 1] << 8) |
-                  pixelBuffer[j * 3];
+            rgb =
+                ((uint32_t)pixelBuffer[j * 3 + 2] << 16) | ((uint32_t)pixelBuffer[j * 3 + 1] << 8) | pixelBuffer[j * 3];
             break;
 
         case 32:
-            rgb = ((uint32_t)pixelBuffer[j * 4 + 2] << 16) | ((uint32_t)pixelBuffer[j * 4 + 1] << 8) |
-                  pixelBuffer[j * 4];
+            rgb =
+                ((uint32_t)pixelBuffer[j * 4 + 2] << 16) | ((uint32_t)pixelBuffer[j * 4 + 1] << 8) | pixelBuffer[j * 4];
             break;
 
         default:
