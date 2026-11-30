@@ -526,7 +526,7 @@ bool Image::drawBmpFromSdAtPosition(const char *fileName, const Position &positi
     {
         int16_t n = ROWSIZE(w, c);
         dat.read(pixelBuffer, n);
-        displayBmpLine(posX, posY + i, &bmpHeader, dither, invert);
+        displayBmpLine(posX, posY + h - 1 - i, &bmpHeader, dither, invert);
     }
 
     return 1;
