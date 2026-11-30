@@ -326,10 +326,12 @@ void Image::displayBmpLine(int16_t x, int16_t y, bitmapHeader *bmpHeader, bool d
         switch (c)
         {
         case 1: {
-            uint8_t px  = !!(pixelBuffer[j >> 3] & (1 << (7 - (j & 7))));
+            uint8_t px = !!(pixelBuffer[j >> 3] & (1 << (7 - (j & 7))));
             uint8_t val = px ? (palette[0] & 0x0F) : (palette[0] >> 4);
-            if (invert) val = 7 - val;
-            if (_inkplate->getDisplayMode() == INKPLATE_1BIT) val = (~val >> 2) & 1;
+            if (invert)
+                val = 7 - val;
+            if (_inkplate->getDisplayMode() == INKPLATE_1BIT)
+                val = (~val >> 2) & 1;
             _inkplate->drawPixel(x + j, y, val);
 
             break;
