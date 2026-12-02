@@ -302,7 +302,7 @@ bool Image::drawJpegFromWeb(WiFiClient *s, int x, int y, int32_t len, bool dithe
  *
  * @return      1 if drawn successfully, 0 if not
  */
-bool Image::drawJpegFromBuffer(uint8_t *buff, int32_t len, int x, int y, bool dither, bool invert)
+bool Image::drawJpegFromBuffer(const uint8_t *buff, int32_t len, int x, int y, bool dither, bool invert)
 {
     blockW = -1;
     blockH = -1;
