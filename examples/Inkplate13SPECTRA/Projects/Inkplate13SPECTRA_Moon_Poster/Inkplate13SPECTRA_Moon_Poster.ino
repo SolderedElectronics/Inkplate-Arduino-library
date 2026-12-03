@@ -1,11 +1,43 @@
-/*
- * A moon poster on the Inkplate 13: today's moon on a night sky, how much of it is lit,
- * the next full and new moon, and the moon for each of the next seven days.
- * Sets the clock from the internet on power-up, then sleeps until midnight and draws the next day.
- * Connection: none, the screen is on the board. Power and upload over USB-C. Needs Wi-Fi on power-up.
- * Board:      Soldered Inkplate 13SPECTRA
- * Library:    InkplateLibrary, install it from the Arduino Library Manager
- */
+/**
+ **************************************************
+ * @file        Inkplate13SPECTRA_Moon_Poster.ino
+ * @brief       A moon poster on the Inkplate 13: today's moon on a night sky, how
+ *              much of it is lit, the next full and new moon, and the moon for
+ *              each of the next seven days.
+ *
+ * @details     Sets the clock from the internet on power-up, then sleeps until
+ *              midnight and draws the next day. Connection: none, the screen is
+ *              on the board. Power and upload over USB-C. Needs Wi-Fi on
+ *              power-up.
+ *
+ * Requirements:
+ * - Board:      Soldered Inkplate 13SPECTRA
+ * - Hardware:   Inkplate 13SPECTRA, USB cable, Wi-Fi network
+ * - Extra:      Wi-Fi network name and password, set in the sketch
+ * - Serial:     Not required
+ *
+ * How to use:
+ * 1) In Boards Manager -> Inkplate Boards, select "Soldered Inkplate 13SPECTRA"
+ *    from Tools -> Board.
+ * 2) Upload the sketch to Inkplate 13SPECTRA.
+ * 3) The sketch runs as described above.
+ *
+ * @note        Quick start guide:
+ *              https://docs.soldered.com/inkplate/13spectra/quick-start-guide/
+ * @note        Want to learn more about Inkplate? Visit
+ *              https://docs.soldered.com/inkplate/
+ * @note        Looking to get support? Write on our community forum:
+ *              https://community.soldered.com/
+ *
+ * @author      Borna Zelenika @ soldered.com
+ * @date        2026-12-03
+ * @license     GNU GPL V3
+ **************************************************/
+
+// Next 3 lines are a precaution, you can ignore those, and the example would also work without them
+#ifndef ARDUINO_INKPLATE13SPECTRA
+#error "Wrong board selection for this example, please select Soldered Inkplate 13SPECTRA in the boards menu."
+#endif
 
 // Pull in the Inkplate library, the font file next to this sketch, Wi-Fi and the time functions
 #include "Inkplate.h"

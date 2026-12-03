@@ -1,10 +1,41 @@
-/*
- * Draw a new random picture in all six colours on the Inkplate 13, then sleep for an hour.
- * The WakeUp button draws a new picture straight away.
- * Connection: none, the screen and the button are on the board. Power and upload over USB-C.
- * Board:      Soldered Inkplate 13SPECTRA
- * Library:    InkplateLibrary, install it from the Arduino Library Manager
- */
+/**
+ **************************************************
+ * @file        Inkplate13SPECTRA_Art_Frame.ino
+ * @brief       Draw a new random picture in all six colours on the Inkplate 13,
+ *              then sleep for an hour.
+ *
+ * @details     The WakeUp button draws a new picture straight away. Connection:
+ *              none, the screen and the button are on the board. Power and upload
+ *              over USB-C.
+ *
+ * Requirements:
+ * - Board:      Soldered Inkplate 13SPECTRA
+ * - Hardware:   Inkplate 13SPECTRA, USB cable
+ * - Extra:      None
+ * - Serial:     Not required
+ *
+ * How to use:
+ * 1) In Boards Manager -> Inkplate Boards, select "Soldered Inkplate 13SPECTRA"
+ *    from Tools -> Board.
+ * 2) Upload the sketch to Inkplate 13SPECTRA.
+ * 3) The sketch runs as described above.
+ *
+ * @note        Quick start guide:
+ *              https://docs.soldered.com/inkplate/13spectra/quick-start-guide/
+ * @note        Want to learn more about Inkplate? Visit
+ *              https://docs.soldered.com/inkplate/
+ * @note        Looking to get support? Write on our community forum:
+ *              https://community.soldered.com/
+ *
+ * @author      Borna Zelenika @ soldered.com
+ * @date        2026-12-03
+ * @license     GNU GPL V3
+ **************************************************/
+
+// Next 3 lines are a precaution, you can ignore those, and the example would also work without them
+#ifndef ARDUINO_INKPLATE13SPECTRA
+#error "Wrong board selection for this example, please select Soldered Inkplate 13SPECTRA in the boards menu."
+#endif
 
 // Pull in the Inkplate library
 #include "Inkplate.h"

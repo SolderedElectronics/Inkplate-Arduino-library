@@ -1,10 +1,40 @@
-/*
- * Show the current weather and the battery voltage on the Inkplate 13,
- * then sleep for 30 minutes and update it again.
- * Connection: none, the screen is on the board. Power over USB-C or a Li-ion battery. Needs Wi-Fi.
- * Board:      Soldered Inkplate 13SPECTRA
- * Library:    InkplateLibrary and ArduinoJson, install them from the Arduino Library Manager
- */
+/**
+ **************************************************
+ * @file        Inkplate13SPECTRA_Weather_Station_Sleep.ino
+ * @brief       Show the current weather and the battery voltage on the Inkplate
+ *              13, then sleep for 30 minutes and update it again.
+ *
+ * @details     Connection: none, the screen is on the board. Power over USB-C or
+ *              a Li-ion battery. Needs Wi-Fi.
+ *
+ * Requirements:
+ * - Board:      Soldered Inkplate 13SPECTRA
+ * - Hardware:   Inkplate 13SPECTRA, USB cable, Wi-Fi network
+ * - Extra:      Wi-Fi network name and password, set in the sketch
+ * - Serial:     Not required
+ *
+ * How to use:
+ * 1) In Boards Manager -> Inkplate Boards, select "Soldered Inkplate 13SPECTRA"
+ *    from Tools -> Board.
+ * 2) Upload the sketch to Inkplate 13SPECTRA.
+ * 3) The sketch runs as described above.
+ *
+ * @note        Quick start guide:
+ *              https://docs.soldered.com/inkplate/13spectra/quick-start-guide/
+ * @note        Want to learn more about Inkplate? Visit
+ *              https://docs.soldered.com/inkplate/
+ * @note        Looking to get support? Write on our community forum:
+ *              https://community.soldered.com/
+ *
+ * @author      Borna Zelenika @ soldered.com
+ * @date        2026-12-03
+ * @license     GNU GPL V3
+ **************************************************/
+
+// Next 3 lines are a precaution, you can ignore those, and the example would also work without them
+#ifndef ARDUINO_INKPLATE13SPECTRA
+#error "Wrong board selection for this example, please select Soldered Inkplate 13SPECTRA in the boards menu."
+#endif
 
 // Pull in the Inkplate library, the font file next to this sketch, Wi-Fi, the web client and the JSON reader
 #include "Inkplate.h"
