@@ -102,9 +102,9 @@ void setup() {
   WiFi.disconnect(true);
   WiFi.mode(WIFI_OFF);
 
-  // Send the time and the date to the RTC. The year is the last two digits.
+  // Send the time and the date to the RTC. The year is all four digits.
   display.rtc.setTime(now.tm_hour, now.tm_min, now.tm_sec);
-  display.rtc.setDate(now.tm_wday, now.tm_mday, now.tm_mon + 1, now.tm_year - 100);
+  display.rtc.setDate(now.tm_wday, now.tm_mday, now.tm_mon + 1, now.tm_year + 1900);
 
   // Start from a clean, fully refreshed screen
   display.clearDisplay();
@@ -134,8 +134,8 @@ void loop() {
   printTwoDigits(display.rtc.getDay());
   display.print('.');
   printTwoDigits(display.rtc.getMonth());
-  display.print(".20");
-  printTwoDigits(display.rtc.getYear());
+  display.print('.');
+  display.print(display.rtc.getYear());
 
   // Every 60th update is a full refresh. The others send only the strip.
   updates++;

@@ -364,7 +364,8 @@ void Gui::displayWeatherData(WeatherData *weatherData, NetworkFunctions::UserInf
 
     int startX = 530;                      // Starting x-position for the weekly forecast
     int startY = 1015;                      // Starting y-position for the weekly forecast
-    int iconSize = 64;                     // Size of the icon
+    int iconSize = 64;                     // Space for the icon in the layout
+    int iconPixels = 48;                   // The icons themselves are 48 x 48 pixels
     int margin = 25;                        // Margin between elements
     int dayWidth = iconSize + margin + 63; // Space for icon + margin + text width
 
@@ -381,8 +382,8 @@ void Gui::displayWeatherData(WeatherData *weatherData, NetworkFunctions::UserInf
 
         // Weather icon
         inkplate.setFont(&FreeSans18pt7b);
-        inkplate.drawBitmap(xPos + 15, startY + 20, getWeatherIcon(weatherData->dailyWeatherCodes[i]), iconSize,
-                            iconSize, 1);
+        inkplate.drawBitmap(xPos + 15, startY + 20, getWeatherIcon(weatherData->dailyWeatherCodes[i]), iconPixels,
+                            iconPixels, 1);
         int tempYStart = startY + 30 + iconSize + margin + 5;
 
         // === Max Temp - Up Arrow Triangle ===
