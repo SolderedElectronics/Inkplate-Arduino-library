@@ -64,7 +64,7 @@ void setup() {
   display.clearDisplay();
   display.setFont(&SourceSans3_24);
   display.setTextSize(3);
-  display.setCursor(100, 260);
+  display.setCursor(116, 264);
   display.print("Wake-up number ");
   display.print(wakeCount);
 

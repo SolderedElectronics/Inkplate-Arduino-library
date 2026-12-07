@@ -81,11 +81,11 @@ void showInfo() {
   display.setFont(&SourceSans3_24);
   display.setTextSize(2);
 
-  display.setCursor(100, 240);
+  display.setCursor(195, 246);
   display.print("Wake-up number ");
   display.println(wakeCount);
 
-  display.setCursor(100, 300);
+  display.setCursor(195, 306);
   display.print("Woken by: ");
 
   // Ask the ESP32 what woke it up

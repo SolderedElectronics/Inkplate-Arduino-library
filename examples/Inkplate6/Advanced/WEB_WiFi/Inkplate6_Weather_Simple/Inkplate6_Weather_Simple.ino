@@ -142,23 +142,23 @@ void setup() {
   display.clearDisplay();
   display.setTextSize(3);
 
-  display.setCursor(60, 50);
+  display.setCursor(96, 65);
   display.print(city);
 
-  display.setCursor(60, 150);
+  display.setCursor(96, 165);
   display.print("Temperature: ");
   display.print(temperature, 1);
   display.print(" C");
 
-  display.setCursor(60, 250);
+  display.setCursor(96, 265);
   display.print(describe(code));
 
-  display.setCursor(60, 350);
+  display.setCursor(96, 365);
   display.print("Humidity: ");
   display.print(humidity);
   display.print(" %");
 
-  display.setCursor(60, 450);
+  display.setCursor(96, 465);
   display.print("Wind: ");
   display.print(wind, 1);
   display.print(" km/h");

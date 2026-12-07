@@ -117,21 +117,21 @@ void setup() {
 
   // Draw the result: one line for each value, all in the same size
   display.clearDisplay();
-  display.setTextSize(3);
+  display.setTextSize(4);
 
-  display.setCursor(60, 100);
+  display.setCursor(124, 65);
   display.print("POST request");
 
-  display.setCursor(60, 200);
+  display.setCursor(124, 195);
   display.print("Sent: ");
   display.print(temperature);
   display.print(" C");
 
-  display.setCursor(60, 300);
+  display.setCursor(124, 325);
   display.print("Status: ");
   display.print(status);
 
-  display.setCursor(60, 400);
+  display.setCursor(124, 455);
   display.print("Server id: ");
   display.print(id);
 

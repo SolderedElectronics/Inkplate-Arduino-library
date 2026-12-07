@@ -87,7 +87,7 @@ void loop() {
   display.clearDisplay();
 
   // The time
-  display.setCursor(100, 50);
+  display.setCursor(130, 70);
   printTwoDigits(display.rtc.getHour());
   display.print(':');
   printTwoDigits(display.rtc.getMinute());
@@ -95,11 +95,11 @@ void loop() {
   printTwoDigits(display.rtc.getSecond());
 
   // The weekday
-  display.setCursor(100, 230);
+  display.setCursor(130, 250);
   display.print(weekdayNames[display.rtc.getWeekday()]);
 
   // The date
-  display.setCursor(100, 410);
+  display.setCursor(130, 430);
   printTwoDigits(display.rtc.getDay());
   display.print('.');
   printTwoDigits(display.rtc.getMonth());
