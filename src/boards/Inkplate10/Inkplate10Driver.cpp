@@ -880,9 +880,11 @@ uint8_t EPDDriver::initializeFramebuffers()
  */
 int16_t EPDDriver::sdCardInit()
 {
+#ifndef ARDUINO_INKPLATE10
     expander1.pinMode(SD_PMOS_PIN, OUTPUT);
     expander1.digitalWrite(SD_PMOS_PIN, LOW);
     delay(50);
+#endif
     spi2.begin(14, 12, 13, 15);
     setSdCardOk(sd.begin(SdSpiConfig(15, SHARED_SPI, SD_SCK_MHZ(25), &spi2)));
     return getSdCardOk();
@@ -899,8 +901,10 @@ void EPDDriver::sdCardSleep()
     pinMode(14, INPUT);
     pinMode(15, INPUT);
 
+#ifndef ARDUINO_INKPLATE10
     // And also disable uSD card supply
     expander1.pinMode(SD_PMOS_PIN, INPUT);
+#endif
 }
 
 /**

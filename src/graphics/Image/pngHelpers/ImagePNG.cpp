@@ -106,7 +106,7 @@ void pngle_on_draw(pngle_t *pngle, uint32_t x, uint32_t y, uint32_t w, uint32_t 
  *
  * @return      1 if drawn successfully, 0 if not
  */
-bool Image::drawPngFromBuffer(uint8_t *buf, int32_t len, int x, int y, bool dither, bool invert)
+bool Image::drawPngFromBuffer(const uint8_t *buf, int32_t len, int x, int y, bool dither, bool invert)
 {
     _pngDither = dither;
     _pngInvert = invert;
