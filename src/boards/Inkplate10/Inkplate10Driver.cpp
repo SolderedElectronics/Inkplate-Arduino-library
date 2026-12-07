@@ -901,7 +901,7 @@ void EPDDriver::sdCardSleep()
     pinMode(14, INPUT);
     pinMode(15, INPUT);
 
-#ifndef ARDUINO_INKPLATE6
+#ifndef ARDUINO_INKPLATE10
     // And also disable uSD card supply
     expander1.pinMode(SD_PMOS_PIN, INPUT);
 #endif
