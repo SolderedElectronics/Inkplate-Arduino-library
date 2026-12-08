@@ -1,30 +1,22 @@
 /**
  **************************************************
  * @file        Inkplate6FLICK_Read_Temperature.ino
- * @brief       On-board temperature sensor reading demo for Soldered Inkplate 6FLICK.
+ * @brief       Show the temperature of the Inkplate 6FLICK in big text, next to a
+ *              thermometer picture.
  *
- * @details     Demonstrates how to read temperature from the on-board
- *              temperature sensor integrated in the TPS65186 e-paper
- *              PMIC (Power Management IC) on Inkplate 6FLICK.
- *              The measured temperature is displayed on the e-paper screen.
- *
- *              The temperature reflects the PMIC/chip temperature, not the
- *              ambient air temperature, so the readings are not 100% accurate.
- *              Expected output is the temperature value (degrees C) shown on the
- *              e-paper display.
+ * @details     Connection: none. The sensor is on the board.
  *
  * Requirements:
  * - Board:      Soldered Inkplate 6FLICK
  * - Hardware:   Inkplate 6FLICK, USB cable
- * - Libraries:  Inkplate library
+ * - Extra:      None
+ * - Serial:     Not required
  *
  * How to use:
  * 1) In Boards Manager -> Inkplate Boards, select "Soldered Inkplate 6FLICK"
  *    from Tools -> Board.
  * 2) Upload the sketch to Inkplate 6FLICK.
- * 3) After initialization, the measured temperature is displayed.
- * 4) Screen refresh behaviour depends on the implementation (full or partial
- *    update).
+ * 3) The sketch runs as described above.
  *
  * @note        Quick start guide:
  *              https://docs.soldered.com/inkplate/6flick/quick-start-guide/
@@ -33,38 +25,57 @@
  * @note        Looking to get support? Write on our community forum:
  *              https://community.soldered.com/
  *
- * @author      Soldered Electronics
- * @date        2026-02-26
+ * @author      Borna Zelenika @ soldered.com
+ * @date        2026-12-03
  * @license     GNU GPL V3
  **************************************************/
 
 // Next 3 lines are a precaution, you can ignore those, and the example would also work without them
 #ifndef ARDUINO_INKPLATE6FLICK
-#error "Wrong board selection for this example, please select Soldered Inkplate 6FLICK"
+#error "Wrong board selection for this example, please select Soldered Inkplate 6FLICK in the boards menu."
 #endif
 
-#include "Inkplate.h"   // Include Inkplate library to the sketch
-#include "tempSymbol.h" // Include .h file that contains byte array for temperature symbol.
-// It is in same folder as this sketch. You can even open it (read it) by clicking on tempSymbol.h tab in Arduino IDE
-Inkplate display(INKPLATE_1BIT); // Create an object on Inkplate library and also set library into 1-bit mode (BW)
-void setup()
-{
-    display.begin();                    // Init Inkplate library (you should call this function ONLY ONCE)
-    display.setTextSize(2);             // Scale text to be two times bigger then original (5x7 px)
-    display.setTextColor(BLACK, WHITE); // Set text color to black and background color to white
+// Pull in the Inkplate library, then the font and the picture files that sit next to this sketch
+#include "Inkplate.h"
+#include "SourceSans3_24.h"
+#include "tempSymbol.h"
+
+// Partial update works in black and white mode only
+Inkplate display(INKPLATE_1BIT);
+
+// setup() runs once, right after the board powers on or resets
+void setup() {
+  display.begin();
+
+  // Start from a clean, fully refreshed screen
+  display.clearDisplay();
+  display.display();
+
+  // Black text on a white background, in the font from T1, four times its normal size
+  display.setFont(&SourceSans3_24);
+  display.setTextColor(BLACK, WHITE);
+  display.setTextSize(4);
+
+  // Make every tenth update a full refresh, to clear the leftovers
+  display.setFullUpdateThreshold(9);
 }
 
-void loop()
-{
-    int temperature = display.readTemperature();            // Read temperature from on-board temperature sensor
-                                                            // NOTE: The temperature readings are not 100% accurate!
-                                                            // See header comment for more details.
+// loop() runs over and over
+void loop() {
+  // Take the measurement
+  int temperature = display.readTemperature();
 
-    display.clearDisplay();                                 // Clear everything in frame buffer of e-paper display
-    display.image.draw(tempSymbol, 100, 100, 38, 79, BLACK); // Draw temperature symbol at position X=100, Y=100
-    display.setCursor(150, 120);
-    display.print(temperature, DEC); // Print temperature
-    display.print('C');
-    display.display(); // Send everything to display (refresh the screen)
-    delay(10000);      // Wait 10 seconds before new measurement
+  // Redraw the screen: the picture, then the number to the right of it
+  display.clearDisplay();
+
+  display.image.draw(tempSymbol, 331, 300, 76, 158, BLACK);
+  display.setCursor(525, 331);
+  display.print(temperature);
+  display.print(" C");
+
+  // Send only what changed
+  display.partialUpdate(false, true);
+
+  // Wait 10 seconds before the next measurement
+  delay(10000);
 }
