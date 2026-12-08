@@ -461,7 +461,8 @@ void EPDDriver::displayPartial(int16_t x, int16_t y, int16_t w, int16_t h, bool 
 
     // Both chips have received PTLW+DTM; trigger a coordinated refresh.
     waitForBusy();
-    sendCommand(SPECTRA133_REGISTER_DRF, SPECTRA133_REGISTER_DRF_V, sizeof(SPECTRA133_REGISTER_DRF_V), eChipIdBoth);
+    sendCommand(SPECTRA133_REGISTER_DRF, SPECTRA133_REGISTER_DRF_PARTIAL_V, sizeof(SPECTRA133_REGISTER_DRF_PARTIAL_V),
+                eChipIdBoth);
     waitForBusy();
 
     if (!_leaveOn)
