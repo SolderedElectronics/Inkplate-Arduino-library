@@ -1,47 +1,23 @@
 /**
  **************************************************
  * @file        Inkplate6COLOR_RTC_Simple.ino
- * @brief       Demonstrates basic RTC time/date setup and display on
- *              Inkplate 6COLOR.
+ * @brief       Show a clock on the Inkplate 6COLOR, using the real-time clock on
+ *              the board.
  *
- * @details     This example shows how to use the onboard PCF85063(A) real-time
- *              clock on Inkplate 6COLOR for basic clock functionality. The
- *              sketch resets the RTC, sets an initial time and date, reads the
- *              current RTC values, and prints the formatted time and date on
- *              the e-paper display.
- *
- *              After initialization, the example keeps the ESP32 awake and
- *              refreshes the display once per minute (full refresh) using a
- *              millis()-based timing interval. This demonstrates a simple
- *              polling workflow for RTC-based time display without using alarms,
- *              interrupts, timers or deep sleep.
- *
- *              This example is useful as a starting point for clocks, wall
- *              displays, dashboards, and other projects that need basic RTC
- *              timekeeping and periodic screen updates. display.rtc.reset()
- *              clears previous RTC state, so the configured time/date is
- *              reapplied on every reset or power cycle. The PCF85063(A) RTC is
- *              suitable for general timekeeping, but persistence depends on
- *              correct RTC setup and backup power conditions.
- *
- *              Expected output is the current time in HH:MM:SS format followed
- *              by weekday and date.
+ * @details     The clock is set to the time at which the sketch was compiled.
+ *              Connection: none. The RTC is on the board.
  *
  * Requirements:
  * - Board:      Soldered Inkplate 6COLOR
  * - Hardware:   Inkplate 6COLOR, USB cable
- * - Extra:      none
- * - Serial:     not used in this example
+ * - Extra:      None
+ * - Serial:     Not required
  *
  * How to use:
  * 1) In Boards Manager -> Inkplate Boards, select "Soldered Inkplate 6COLOR"
  *    from Tools -> Board.
- * 2) Adjust the initial time/date values in the sketch if needed.
- * 3) Upload the sketch to Inkplate 6COLOR.
- * 4) On startup, the sketch resets the RTC and writes the configured time/date.
- * 5) The current time and date are read from the RTC and rendered on the
- *    display.
- * 6) The screen is refreshed automatically once per minute.
+ * 2) Upload the sketch to Inkplate 6COLOR.
+ * 3) The sketch runs as described above.
  *
  * @note        Quick start guide:
  *              https://docs.soldered.com/inkplate/6color/quick-start-guide/
@@ -50,8 +26,8 @@
  * @note        Looking to get support? Write on our community forum:
  *              https://community.soldered.com/
  *
- * @author      Soldered
- * @date        2023-02-20
+ * @author      Borna Zelenika @ soldered.com
+ * @date        2026-12-15
  * @license     GNU GPL V3
  **************************************************/
 
@@ -60,93 +36,81 @@
 #error "Wrong board selection for this example, please select Soldered Inkplate 6COLOR in the boards menu."
 #endif
 
-#include "Inkplate.h" // Include Inkplate library to the sketch
-Inkplate display;     // Create an object on Inkplate library
+// Pull in the Inkplate library, then the font file that sits next to this sketch
+#include "Inkplate.h"
+#include "SourceSans3_24.h"
 
-#define REFRESH_DELAY 60000 // Delay between refreshes one minute
-unsigned long time1;        // Time for measuring refresh in millis
+// The time library, to turn the compile date and time into numbers
+#include <time.h>
 
-// Set clock
-uint8_t hour = 12;
-uint8_t minutes = 50;
-uint8_t seconds = 0;
+// The object that stands for the screen
+Inkplate display;
 
-// Set date and weekday (NOTE: In weekdays 0 means Sunday, 1 means Monday, ...)
-uint8_t weekday = 1;
-uint8_t day = 20;
-uint8_t month = 2;
-uint8_t year = 23;
+// The names of the weekdays, in the same order as the numbers: 0 is Sunday
+const char *weekdayNames[] = {"Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"};
 
-void setup()
-{
-    display.begin();        // Init Inkplate library (you should call this function ONLY ONCE)
-    display.rtc.reset();     // reset RTC if there is some data in it
-    display.clearDisplay(); // Clear frame buffer of display
-    display.setTextSize(3); // Set text to be 3 times bigger than classic 5x7 px text
-    display.setTextColor(INKPLATE_BLACK, INKPLATE_WHITE); // Set text color and background
+// setup() runs once, right after the board powers on or resets
+void setup() {
+  display.begin();
 
-    display.rtc.setTime(hour, minutes, seconds);    // Send time to RTC
-    display.rtc.setDate(weekday, day, month, year); // Send date to RTC
-    getAndDisplayTime();                           // Display time on the screen
+  // Black text in the font from T1, three times its normal size
+  display.setFont(&SourceSans3_24);
+  display.setTextColor(INKPLATE_BLACK);
+  display.setTextSize(3);
+
+  // The compiler fills __DATE__ and __TIME__ with the moment the sketch was compiled,
+  // for example "Dec 14 2026" and "14:05:09". Turn them into numbers.
+  struct tm compiled;
+  strptime(__DATE__ " " __TIME__, "%b %d %Y %H:%M:%S", &compiled);
+
+  // mktime() works out the weekday from the date
+  mktime(&compiled);
+
+  // Send the time and the date to the RTC. The year is the last two digits.
+  display.rtc.setTime(compiled.tm_hour, compiled.tm_min, compiled.tm_sec);
+  display.rtc.setDate(compiled.tm_wday, compiled.tm_mday, compiled.tm_mon + 1, compiled.tm_year - 100);
 }
 
-void loop()
-{
-    // Refresh screen every one minute
-    if ((unsigned long)(millis() - time1) > REFRESH_DELAY)
-    {
-        // Display time on the screen
-        getAndDisplayTime();
+// loop() runs over and over
+void loop() {
+  // Read the time and date back from the RTC
+  display.rtc.getRtcData();
 
-        // Store current millis
-        time1 = millis();
-    }
+  display.clearDisplay();
+
+  // The time, in hours and minutes
+  display.setCursor(120, 60);
+  printTwoDigits(display.rtc.getHour());
+  display.print(':');
+  printTwoDigits(display.rtc.getMinute());
+
+  // The weekday
+  display.setCursor(120, 180);
+  display.print(weekdayNames[display.rtc.getWeekday()]);
+
+  // The date
+  display.setCursor(120, 300);
+  printTwoDigits(display.rtc.getDay());
+  display.print('.');
+  printTwoDigits(display.rtc.getMonth());
+  display.print(".20");
+  printTwoDigits(display.rtc.getYear());
+
+  // Send the frame buffer to the screen
+  display.display();
+
+  // Keep asking the RTC until the minute has changed, then draw again
+  int shownMinute = display.rtc.getMinute();
+  while (display.rtc.getMinute() == shownMinute) {
+    delay(500);
+    display.rtc.getRtcData();
+  }
 }
 
-void getAndDisplayTime()
-{
-    display.rtc.getRtcData(); // Get the time and date from RTC
-
-    seconds = display.rtc.getSecond();  // Store senconds in a variable
-    minutes = display.rtc.getMinute();  // Store minutes in a variable
-    hour = display.rtc.getHour();       // Store hours in a variable
-    day = display.rtc.getDay();         // Store day of month in a variable
-    weekday = display.rtc.getWeekday(); // Store day of week in a variable
-    month = display.rtc.getMonth();     // Store month in a variable
-    year = display.rtc.getYear();       // Store year in a variable
-
-    display.clearDisplay();                                       // Clear content in frame buffer
-    display.setCursor(80, 300);                                   // Set position of the text
-    printTime(hour, minutes, seconds, day, weekday, month, year); // Print the time on screen
-    display.display();                                            // Refresh the screen
-}
-
-void printTime(uint8_t _hour, uint8_t _minutes, uint8_t _seconds, uint8_t _day, uint8_t _weekday, uint8_t _month,
-               uint16_t _year)
-{
-    // Write time and date info on screen
-    char *wday[] = {"Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"};
-
-    print2Digits(_hour);
-    display.print(':');
-    print2Digits(_minutes);
-    display.print(':');
-    print2Digits(_seconds);
-
-    display.print(' ');
-
-    display.print(wday[_weekday]);
-    display.print(", ");
-    print2Digits(_day);
-    display.print('/');
-    print2Digits(_month);
-    display.print('/');
-    display.print(_year, DEC);
-}
-
-void print2Digits(uint8_t _d)
-{
-    if (_d < 10)
-        display.print('0');
-    display.print(_d, DEC);
+// Print a number with a leading zero, so 7 shows as 07
+void printTwoDigits(uint8_t value) {
+  if (value < 10) {
+    display.print('0');
+  }
+  display.print(value);
 }
