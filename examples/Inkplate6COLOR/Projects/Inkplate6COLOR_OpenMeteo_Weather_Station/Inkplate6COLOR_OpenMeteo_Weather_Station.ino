@@ -70,14 +70,14 @@
 #include "src/includes.h" // Include necessary libraries and dependencies for Inkplate and networking
 
 // --- WiFi Configuration ---
-const char *ssid = "Soldered-testingPurposes";
-const char *password = "Testing443";
+const char *ssid = "";
+const char *password = "";
 
 // --- User and Location Info ---
 String myUsername = "Username"; // User's name to be displayed on screen
 String myCity = "Osijek";       // City name for weather data
 int timeZone =
-    2; // timeZone is the number in (UTC + number) in your time zone UTC + 2 for Osijek, UTC - 4 for New York City
+    1; // timeZone is the number in (UTC + number) in your time zone UTC + 1 for Osijek, UTC - 4 for New York City
 float latitude =  45.5550;  // Latitude of the city
 float longitude = 18.6955; // Longitude of the city
 
