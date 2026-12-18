@@ -77,9 +77,9 @@ void setup() {
   // mktime() works out the weekday from the date
   mktime(&compiled);
 
-  // Send the time and the date to the RTC. The year is the last two digits.
+  // Send the time and the date to the RTC. The year is all four digits.
   display.rtc.setTime(compiled.tm_hour, compiled.tm_min, compiled.tm_sec);
-  display.rtc.setDate(compiled.tm_wday, compiled.tm_mday, compiled.tm_mon + 1, compiled.tm_year - 100);
+  display.rtc.setDate(compiled.tm_wday, compiled.tm_mday, compiled.tm_mon + 1, compiled.tm_year + 1900);
 }
 
 // loop() runs over and over
@@ -105,8 +105,8 @@ void loop() {
   printTwoDigits(display.rtc.getDay());
   display.print('.');
   printTwoDigits(display.rtc.getMonth());
-  display.print(".20");
-  printTwoDigits(display.rtc.getYear());
+  display.print('.');
+  display.print(display.rtc.getYear());
 
   // Every 60th update is a full refresh. The others send only the strip.
   updates++;
