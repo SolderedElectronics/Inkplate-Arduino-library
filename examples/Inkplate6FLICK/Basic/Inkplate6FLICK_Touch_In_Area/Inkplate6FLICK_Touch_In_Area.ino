@@ -1,33 +1,23 @@
 /**
  **************************************************
  * @file        Inkplate6FLICK_Touch_In_Area.ino
- * @brief       Touchscreen touch-in-area demo for Soldered Inkplate 6FLICK.
+ * @brief       A button on the Inkplate 6FLICK screen that counts how often it is
+ *              pressed.
  *
- * @details     Demonstrates how to use the Inkplate 6FLICK touchscreen by
- *              detecting touches inside a defined rectangular area. A black
- *              rectangle is drawn on the display; when the user touches inside
- *              the rectangle, it moves to a new position. Partial updates are
- *              used for fast redraws, with an occasional full refresh when the
- *              rectangle position resets.
- *
- *              Touch detection uses touchscreen.touchInArea(x, y, w, h), and the
- *              touchscreen is initialized and powered on with
- *              touchscreen.init(true). Expected output is the rectangle moving
- *              when touched inside its bounds, with the touchscreen init status
- *              printed in the Serial Monitor.
+ * @details     Connection: none, the screen and the touchscreen are on the board.
+ *              Power and upload over USB-C.
  *
  * Requirements:
  * - Board:      Soldered Inkplate 6FLICK
  * - Hardware:   Inkplate 6FLICK, USB cable
+ * - Extra:      None
+ * - Serial:     Not required
  *
  * How to use:
  * 1) In Boards Manager -> Inkplate Boards, select "Soldered Inkplate 6FLICK"
  *    from Tools -> Board.
  * 2) Upload the sketch to Inkplate 6FLICK.
- * 3) After initialization, a black rectangle appears on the screen.
- * 4) Touch inside the rectangle to move it diagonally across the display.
- * 5) When it reaches the lower area, the rectangle resets to the start and a
- *    full refresh is performed.
+ * 3) The sketch runs as described above.
  *
  * @note        Quick start guide:
  *              https://docs.soldered.com/inkplate/6flick/quick-start-guide/
@@ -36,76 +26,71 @@
  * @note        Looking to get support? Write on our community forum:
  *              https://community.soldered.com/
  *
- * @author      Soldered Electronics
- * @date        2026-02-27
+ * @author      Borna Zelenika @ soldered.com
+ * @date        2026-12-03
  * @license     GNU GPL V3
  **************************************************/
 
 // Next 3 lines are a precaution, you can ignore those, and the example would also work without them
 #ifndef ARDUINO_INKPLATE6FLICK
-#error "Wrong board selection for this example, please select Soldered Inkplate 6FLICK"
+#error "Wrong board selection for this example, please select Soldered Inkplate 6FLICK in the boards menu."
 #endif
 
+// Pull in the Inkplate library, then the font file that sits next to this sketch
 #include "Inkplate.h"
+#include "SourceSans3_24.h"
 
-int x_position = 50;
-int y_position = 50;
-
+// Partial update works in black and white mode only
 Inkplate display(INKPLATE_1BIT);
 
-void setup()
-{
-    // put your setup code here, to run once:
-    Serial.begin(115200);
-    display.begin();
-    display.clearDisplay();
-    display.setCursor(100, 300);
-    display.setTextSize(3);
-    display.print("Touch button example. Touch the black button.");
-    display.display();
-    delay(3000);
-    display.clearDisplay();
-    // Init touchscreen and power it on after init (send false as argument to put it in deep sleep right after init)
-    if (display.touchscreen.init(true))
-    {
-        Serial.println("Touchscreen init ok");
-    }
-    else
-    {
-        Serial.println("Touchscreen init fail");
-        while (true);
-    }
+// The button's rectangle: top left corner, width and height. The picture and the
+// touch check both use these numbers, so they always match.
+const int BUTTON_X = 362;
+const int BUTTON_Y = 200;
+const int BUTTON_W = 300;
+const int BUTTON_H = 150;
 
-    //Draw initial rectangle
-    display.fillRect(x_position, y_position, 100, 50, BLACK);
-    display.display();
+// How many times the button has been pressed
+int presses = 0;
+
+// Draw the line with the number of presses into the frame buffer
+void showPresses() {
+  // Paint the strip white first, so the old number does not show through
+  display.fillRect(0, 440, 1024, 80, WHITE);
+  display.setTextColor(BLACK, WHITE);
+  display.setCursor(362, 460);
+  display.print("Presses: ");
+  display.print(presses);
 }
 
-void loop()
-{
-    //Touch in area checks if touch ocured in given coordinates
-    if(display.touchscreen.touchInArea(x_position, y_position, 100, 50))
-    {
-        x_position += 100;
-        y_position += 100;
+void setup() {
+  display.begin();
+  display.clearDisplay();
+  display.setFont(&SourceSans3_24);
+  display.setTextSize(2);
 
-        if(y_position < 660)
-        {
-            display.clearDisplay();
-            display.fillRect(x_position, y_position, 100, 50, BLACK);
+  // The button: a black rectangle with round corners and a white word on it
+  display.fillRoundRect(BUTTON_X, BUTTON_Y, BUTTON_W, BUTTON_H, 20, BLACK);
+  display.setTextColor(WHITE, BLACK);
+  display.setCursor(BUTTON_X + 95, BUTTON_Y + 50);
+  display.print("Press");
 
-            display.partialUpdate();
-            delay(100);
-        }
-        else//Reseting rectangle position and doing full refresh
-        {
-            x_position = 50;
-            y_position = 50;
-            
-            display.clearDisplay();
-            display.fillRect(x_position, y_position, 100, 50, BLACK);
-            display.display();
-        }
-    }
+  // The counter, then one full refresh to start the partial updates from
+  showPresses();
+  display.display();
 
+  // Switch the touchscreen on
+  display.touchscreen.init(true);
+}
+
+void loop() {
+  // Is a finger touching inside the button?
+  if (display.touchscreen.touchInArea(BUTTON_X, BUTTON_Y, BUTTON_W, BUTTON_H)) {
+    presses = presses + 1;
+    showPresses();
+    display.partialUpdate();
+
+    // Give the finger time to lift, so one press counts once
+    delay(300);
+  }
 }

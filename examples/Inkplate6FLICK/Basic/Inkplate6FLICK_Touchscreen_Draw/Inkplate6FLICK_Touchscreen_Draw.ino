@@ -1,40 +1,23 @@
 /**
  **************************************************
  * @file        Inkplate6FLICK_Touchscreen_Draw.ino
- * @brief       Touchscreen drawing example for Soldered Inkplate 6FLICK.
+ * @brief       Draw lines on the Inkplate 6FLICK by sliding a finger over the
+ *              screen.
  *
- * @details     Demonstrates how to use the Inkplate 6FLICK touchscreen to draw
- *              directly on the e-paper display. The sketch reads touch
- *              coordinates and renders graphics at the touched location.
- *
- *              Two drawing modes are available:
- *              - Line drawing: draws a continuous line following the finger.
- *              - Circle drawing: draws filled circles at touch points.
- *
- *              The display is refreshed using partial updates to allow faster
- *              drawing and improved responsiveness. The touchscreen supports up
- *              to two simultaneous touch points, but this example uses only the
- *              first detected touch. Touchscreen coordinates are automatically
- *              adjusted based on display rotation.
- *
- *              Expected behaviour: touch events are detected by the touchscreen
- *              controller, graphics are drawn at the detected coordinates, and
- *              partial updates refresh only the modified area for faster
- *              interaction.
+ * @details     Connection: none, the screen and the touchscreen are on the board.
+ *              Power and upload over USB-C.
  *
  * Requirements:
  * - Board:      Soldered Inkplate 6FLICK
  * - Hardware:   Inkplate 6FLICK, USB cable
+ * - Extra:      None
+ * - Serial:     Not required
  *
  * How to use:
  * 1) In Boards Manager -> Inkplate Boards, select "Soldered Inkplate 6FLICK"
  *    from Tools -> Board.
- * 2) Select the drawing mode by enabling one of the macros: #define DRAW_LINE
- *    or #define DRAW_CIRCLE.
- * 3) Upload the sketch to Inkplate 6FLICK.
- * 4) Touch the screen to draw.
- * 5) In line mode a continuous line follows your finger; in circle mode filled
- *    circles are drawn where the screen is touched.
+ * 2) Upload the sketch to Inkplate 6FLICK.
+ * 3) The sketch runs as described above.
  *
  * @note        Quick start guide:
  *              https://docs.soldered.com/inkplate/6flick/quick-start-guide/
@@ -43,70 +26,71 @@
  * @note        Looking to get support? Write on our community forum:
  *              https://community.soldered.com/
  *
- * @author      Soldered Electronics
- * @date        2026-02-27
+ * @author      Borna Zelenika @ soldered.com
+ * @date        2026-12-03
  * @license     GNU GPL V3
  **************************************************/
 
 // Next 3 lines are a precaution, you can ignore those, and the example would also work without them
 #ifndef ARDUINO_INKPLATE6FLICK
-#error "Wrong board selection for this example, please select Soldered Inkplate 6FLICK"
+#error "Wrong board selection for this example, please select Soldered Inkplate 6FLICK in the boards menu."
 #endif
 
+// Pull in the Inkplate library
 #include "Inkplate.h"
 
-// Select to draw a line on screen or filled circle
-#define DRAW_LINE
-// #define DRAW_CIRCLE
-
+// Partial update works in black and white mode only
 Inkplate display(INKPLATE_1BIT);
 
-#ifdef DRAW_LINE
-uint16_t xOld, yOld;
-#endif
+// Where the finger was last time, and whether it is still on the screen
+int lastX = 0;
+int lastY = 0;
+bool fingerDown = false;
 
-void setup()
-{
-    // put your setup code here, to run once:
-    Serial.begin(115200);
-    display.begin();
-    display.display();
-    // Init touchscreen and power it on after init (send false as argument to put it in deep sleep right after init)
-    if (display.touchscreen.init(true))
-    {
-        Serial.println("Touchscreen init ok");
-    }
-    else
-    {
-        Serial.println("Touchscreen init fail");
-        while (true)
-            ;
-    }
+// Whether the frame buffer holds lines the screen does not show yet
+bool newLines = false;
+
+// When the screen was last updated, in milliseconds
+unsigned long lastUpdate = 0;
+
+void setup() {
+  // Start from a white, fully refreshed screen
+  display.begin();
+  display.clearDisplay();
+  display.display();
+
+  // Switch the touchscreen on
+  display.touchscreen.init(true);
 }
 
-void loop()
-{
-    // Check if there is any touch detected
-    if (display.touchscreen.available())
-    {
-        uint8_t n;
-        uint16_t x[2], y[2];
-        // See how many fingers are detected (max 2) and copy x and y position of each finger on touchscreen
-        n = display.touchscreen.getData(x, y);
-        if (n != 0)
-        {
-#ifdef DRAW_LINE // Draw line from old point to new
-            display.drawLine(xOld, yOld, x[0], y[0], BLACK);
+void loop() {
+  if (display.touchscreen.available()) {
+    uint16_t x[2], y[2];
+    uint8_t fingers = display.touchscreen.getData(x, y);
 
-            // Save coordinates to use as old next time
-            xOld = x[0];
-            yOld = y[0];
-#endif
+    if (fingers > 0) {
+      // A new touch starts the line where the finger is
+      if (!fingerDown) {
+        lastX = x[0];
+        lastY = y[0];
+      }
 
-#ifdef DRAW_CIRCLE // Draw circle on touch event coordinates
-            display.fillCircle(x[0], y[0], 20, BLACK);
-#endif
-            display.partialUpdate();
-        }
+      // A line from the last position to this one. Nothing clears the buffer, so the lines add up.
+      display.drawLine(lastX, lastY, x[0], y[0], BLACK);
+      lastX = x[0];
+      lastY = y[0];
+      fingerDown = true;
+      newLines = true;
+    } else {
+      // The finger left the screen, so the next touch starts a new line
+      fingerDown = false;
     }
+  }
+
+  // Show the new lines at most every 300 ms, so the screen is not refreshing for every touch
+  if (newLines && millis() - lastUpdate >= 300) {
+    display.partialUpdate();
+    lastUpdate = millis();
+    newLines = false;
+  }
 }
