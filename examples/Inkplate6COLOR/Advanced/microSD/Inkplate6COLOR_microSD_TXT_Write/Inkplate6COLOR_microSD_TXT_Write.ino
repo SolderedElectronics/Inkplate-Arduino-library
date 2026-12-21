@@ -1,53 +1,23 @@
 /**
  **************************************************
  * @file        Inkplate6COLOR_microSD_TXT_Write.ino
- * @brief       Demonstrates writing text data to a file on an SD card using
- *              Inkplate 6COLOR.
+ * @brief       Add a line to a log file on the microSD card every time the board
+ *              starts, then show how many lines the file has, how big the card is
+ *              and which files are on it.
  *
- * @details     This example shows how to initialize the SD card interface on
- *              Inkplate 6COLOR and create or open a text file for writing.
- *              The sketch writes a predefined string into a file named
- *              "test.txt" stored on the microSD card.
- *
- *              The example uses the SdFat-based file interface provided by
- *              the Inkplate library. After initializing the SD card, the
- *              program opens a file in write mode, writes a text string,
- *              closes the file, and powers down the SD card interface with
- *              sdCardSleep() to reduce power consumption.
- *
- *              Status messages are printed to the Serial Monitor to show
- *              whether the SD card initialization and file operations were
- *              successful. This workflow can be used for logging data, storing
- *              settings, writing sensor measurements, or generating files for
- *              later retrieval.
- *
- *              The SdFat file interface allows more advanced file operations
- *              such as appending data or managing multiple files. Always close
- *              files after writing to ensure data is flushed to the card, and
- *              make sure the SD card is properly formatted and inserted before
- *              running the sketch. The display is not used in this example (no
- *              screen output).
- *
- *              Expected output: Serial Monitor messages indicating SD card
- *              initialization success and confirmation that data has been
- *              written, plus a "test.txt" file on the SD card containing the
- *              example text string.
+ * @details     Connection: a microSD card in the slot on the board.
  *
  * Requirements:
  * - Board:      Soldered Inkplate 6COLOR
- * - Hardware:   Inkplate 6COLOR, USB cable
- * - Extra:      microSD card formatted as FAT/FAT32
- * - Serial:     115200 baud
+ * - Hardware:   Inkplate 6COLOR, USB cable, microSD card
+ * - Extra:      A microSD card in the slot
+ * - Serial:     Not required
  *
  * How to use:
  * 1) In Boards Manager -> Inkplate Boards, select "Soldered Inkplate 6COLOR"
  *    from Tools -> Board.
- * 2) Format a microSD card using FAT or FAT32.
- * 3) Insert the SD card into the Inkplate 6COLOR slot.
- * 4) Upload the sketch to the board.
- * 5) Open the Serial Monitor at 115200 baud.
- * 6) The sketch initializes the SD card, creates/opens "test.txt", writes a
- *    text string, then closes the file.
+ * 2) Upload the sketch to Inkplate 6COLOR.
+ * 3) The sketch runs as described above.
  *
  * @note        Quick start guide:
  *              https://docs.soldered.com/inkplate/6color/quick-start-guide/
@@ -56,8 +26,8 @@
  * @note        Looking to get support? Write on our community forum:
  *              https://community.soldered.com/
  *
- * @author      Soldered
- * @date        2023-01-23
+ * @author      Borna Zelenika @ soldered.com
+ * @date        2026-12-15
  * @license     GNU GPL V3
  **************************************************/
 
@@ -66,51 +36,114 @@
 #error "Wrong board selection for this example, please select Soldered Inkplate 6COLOR in the boards menu."
 #endif
 
-#include "Inkplate.h" // Include Inkplate library to the sketch
-Inkplate display;     // Create an object on Inkplate library
-SdFile file;          // Create SdFile object used for accessing files on SD card
+// Pull in the Inkplate library, then the font file that sits next to this sketch
+#include "Inkplate.h"
+#include "SourceSans3_24.h"
 
-char *fileName = "test.txt"; // The name of a file with the extension.
+// The object that stands for the screen
+Inkplate display;
 
-// The text you want to write in the file
-char *dataToWrite = "Hello! This is the file writing example for Inkplate 6COLOR.\n"; // "\n" represents a new line
+// One object for the log file, and one for the root folder of the card
+SdFile file;
+SdFile root;
 
-void setup()
-{
-    Serial.begin(115200); // Init serial communication
-    display.begin();      // Init Inkplate library (you should call this function ONLY ONCE)
+// The name of the log file and the line added to it on every start
+const char *fileName = "example.txt";
+const char *logLine = "Hello from Inkplate!\n";
 
-    // Init SD card. Display if SD card is init propery or not.
-    if (display.sdCardInit())
-    {
-        Serial.println("SD Card ok!");
-
-        // Try to create text.txt file.
-        if (!file.open(fileName, FILE_WRITE))
-        { // If it fails to create, send an error message to display, otherwise write to file.
-            Serial.println("Error while creating the file!");
-            display.sdCardSleep();
-        }
-        else
-        {
-            Serial.println("Writing in the file...");
-            file.write(dataToWrite); // Write data string in the file
-            Serial.println("Data has been written successfully!");
-            file.close();          // Close the file
-            display.sdCardSleep(); // Put sd card in sleep mode
-        }
-    }
-    else
-    { // If card init was not successful, display error on screen, put sd card in sleep mode, and stop the program
-      // (using infinite loop)
-        Serial.println("SD Card error!");
-        display.sdCardSleep();
-        while (true)
-            ;
-    }
+// Stop with a message on the screen, and put the card to sleep
+void fail(const char *message) {
+  display.println(message);
+  display.display();
+  display.sdCardSleep();
+  while (true);
 }
 
-void loop()
-{
-    // Nothing...
+// setup() runs once, right after the board powers on or resets
+void setup() {
+  display.begin();
+  display.clearDisplay();
+  display.setFont(&SourceSans3_24);
+  display.setTextColor(INKPLATE_BLACK);
+  display.setTextSize(1);
+  display.setCursor(20, 20);
+
+  // Start the card. If it fails, say so, and stop.
+  if (!display.sdCardInit()) {
+    fail("SD card error!");
+  }
+
+  // Open the file for writing. O_APPEND adds to the end instead of starting over, and
+  // O_CREAT creates the file the first time.
+  if (!file.open(fileName, O_WRONLY | O_CREAT | O_APPEND)) {
+    fail("Could not open the file!");
+  }
+  file.write(logLine);
+  file.close();  // close it, so the data reaches the card
+
+  // Open the file again for reading, and count the lines by counting the line ends
+  if (!file.open(fileName, O_RDONLY)) {
+    fail("Could not read the file!");
+  }
+  int lines = 0;
+  while (file.available()) {
+    if (file.read() == '\n') {
+      lines++;
+    }
+  }
+  int bytes = file.fileSize();
+  file.close();
+
+  // The size of the card: sectors of 512 bytes, shown in megabytes
+  uint32_t cardMegabytes = display.getSdFat().card()->sectorCount() / 2048;
+
+  // Show the results, one line at a time. Every line starts at x = 20, 30 pixels below the last.
+  int y = 20;
+  display.setCursor(20, y);
+  display.print("Card size: ");
+  display.print(cardMegabytes);
+  display.print(" MB");
+
+  y = y + 30;
+  display.setCursor(20, y);
+  display.print(fileName);
+  display.print(": ");
+  display.print(lines);
+  if (lines == 1) {
+    display.print(" line, ");
+  } else {
+    display.print(" lines, ");
+  }
+  display.print(bytes);
+  display.print(" bytes");
+
+  // An empty line, then the list of files
+  y = y + 60;
+  display.setCursor(20, y);
+  display.print("Files on the card:");
+
+  // Go through the root folder, one entry at a time
+  root.open("/");
+  SdFile entry;
+  while (entry.openNext(&root, O_RDONLY)) {
+    char name[40];
+    entry.getName(name, sizeof(name));
+    y = y + 30;
+    display.setCursor(20, y);
+    display.print("  ");
+    display.print(name);
+    display.print("  ");
+    display.print(entry.fileSize());
+    display.print(" bytes");
+    entry.close();
+  }
+  root.close();
+
+  // Send the frame buffer to the screen, then let the card sleep
+  display.display();
+  display.sdCardSleep();
+}
+
+// loop() runs over and over. This sketch has nothing to repeat.
+void loop() {
 }

@@ -1,54 +1,22 @@
 /**
  **************************************************
  * @file        Inkplate6COLOR_Show_Pictures_From_Web.ino
- * @brief       Downloads and displays image files from the web on Inkplate
- *              6COLOR over Wi-Fi.
+ * @brief       Download a colour picture from the web and show it on the Inkplate
+ *              6COLOR.
  *
- * @details     This example demonstrates how to connect Inkplate 6COLOR to a
- *              Wi-Fi network, download image files from remote URLs, and render
- *              them on the e-paper display. It shows multiple web image
- *              workflows using the Inkplate image loader, including 1-bit BMP,
- *              multi-bit BMP, and JPEG files fetched directly over HTTP/HTTPS.
- *
- *              The sketch first connects to Wi-Fi, then attempts to load and
- *              display several remote images in sequence. It demonstrates the
- *              use of optional image-processing parameters: invert helps when
- *              source bitmaps have reversed black/white polarity, and dither can
- *              improve visual conversion for some images at the cost of
- *              additional processing.
- *
- *              Web image examples are convenient for connected dashboards,
- *              signage, and remote content display, but they depend on network
- *              reliability, server availability, supported image formats, and
- *              available RAM. BMP files are generally the most predictable
- *              option for embedded rendering (supported bit depths and
- *              uncompressed formats matter), while JPEG decoding may require
- *              more processing and memory. Image dimensions should fit the
- *              Inkplate 6COLOR panel resolution (600x448); oversized images may
- *              fail or require preprocessing. Display mode is Inkplate 6COLOR
- *              colour e-paper mode with full refreshes.
- *
- *              Expected output: a sequence of downloaded images rendered full-
- *              screen or near full-screen, followed by any image-load error
- *              messages if a fetch or decode fails, with Wi-Fi connection
- *              progress messages on Serial.
+ * @details     Connection: none. Needs a Wi-Fi network.
  *
  * Requirements:
  * - Board:      Soldered Inkplate 6COLOR
- * - Hardware:   Inkplate 6COLOR, USB cable
- * - Extra:      WiFi
- * - Serial:     optional, if you want to monitor connection progress
+ * - Hardware:   Inkplate 6COLOR, USB cable, Wi-Fi network
+ * - Extra:      Wi-Fi network name and password, set in the sketch
+ * - Serial:     Not required
  *
  * How to use:
  * 1) In Boards Manager -> Inkplate Boards, select "Soldered Inkplate 6COLOR"
  *    from Tools -> Board.
- * 2) Enter your Wi-Fi credentials in the sketch.
- * 3) Upload the example to Inkplate 6COLOR.
- * 4) On startup, the board connects to the configured Wi-Fi network.
- * 5) The sketch downloads several remote images in sequence and displays each
- *    one on the e-paper panel.
- * 6) If an image cannot be opened or decoded, an error message is shown on the
- *    display.
+ * 2) Upload the sketch to Inkplate 6COLOR.
+ * 3) The sketch runs as described above.
  *
  * @note        Quick start guide:
  *              https://docs.soldered.com/inkplate/6color/quick-start-guide/
@@ -57,8 +25,8 @@
  * @note        Looking to get support? Write on our community forum:
  *              https://community.soldered.com/
  *
- * @author      Soldered
- * @date        2020-07-23
+ * @author      Borna Zelenika @ soldered.com
+ * @date        2026-12-15
  * @license     GNU GPL V3
  **************************************************/
 
@@ -67,74 +35,51 @@
 #error "Wrong board selection for this example, please select Soldered Inkplate 6COLOR in the boards menu."
 #endif
 
-#include "HTTPClient.h" //Include library for HTTPClient
-#include "Inkplate.h"   //Include Inkplate library to the sketch
-#include "WiFi.h"       //Include library for WiFi
-Inkplate display;       // Create an object on Inkplate library and also set library into 1 Bit mode (BW)
+// Pull in the libraries: Inkplate, the font file that sits next to this sketch, and Wi-Fi
+#include "Inkplate.h"
+#include "SourceSans3_24.h"
+#include <WiFi.h>
 
-const char ssid[] = ""; // Your WiFi SSID
-const char *password = "";     // Your WiFi password
+// The name and the password of your Wi-Fi network
+#define ssid ""
+#define pass ""
 
-void setup()
-{
-    display.begin();        // Init Inkplate library (you should call this function ONLY ONCE)
-    display.clearDisplay(); // Clear frame buffer of display
-    display.display();      // Put clear image on display
+// The web address of the picture. It has to point straight at a JPG, PNG or BMP file.
+const char *pictureUrl = "https://learn.soldered.com/inkplate-6color/files/coastal-town.jpg";
 
-    Serial.print("Connecting to WiFi...");
+// The object that stands for the screen
+Inkplate display;
 
-    // Connect to the WiFi network.
-    WiFi.mode(WIFI_MODE_STA);
-    WiFi.begin(ssid, password);
-    while (WiFi.status() != WL_CONNECTED)
-    {
-        delay(500);
-        Serial.print(".");
-    }
-    Serial.println("\nWiFi OK! Downloading...");
+// setup() runs once, right after the board powers on or resets
+void setup() {
+  display.begin();
+  display.clearDisplay();
+  display.setFont(&SourceSans3_24);
+  display.setTextColor(INKPLATE_BLACK);
+  display.setTextSize(1);
+  display.setCursor(20, 20);
 
-    // Draw the first image from web.
-    // Monochromatic bitmap with 1 bit depth. Images like this load quickest.
-    // NOTE: Both drawImage methods allow for an optional fifth "invert" parameter. Setting this parameter to true
-    // will flip all colors on the image, making black white and white black. This may be necessary when exporting
-    // bitmaps from certain softwares. Forth parameter will dither the image. Photo taken by: Roberto Fernandez
-    if (!display.image.draw("https://varipass.org/neowise_mono.bmp", 0, 0, true, false))
-    {
-        // If is something failed (wrong filename or wrong bitmap format), write error message on the screen.
-        // REMEMBER! You can only use Windows Bitmap file with color depth of 1, 4, 8 or 24 bits with no compression!
-        display.println("Image open error");
-        display.display();
-    }
-    display.display();
+  // Join the Wi-Fi network
+  WiFi.begin(ssid, pass);
+  while (WiFi.status() != WL_CONNECTED) {
+    delay(500);
+  }
 
-    if (!display.image.draw("https://varipass.org/neowise.bmp", 0, 0, true, false))
-    {
-        // If is something failed (wrong filename or wrong bitmap format), write error message on the screen.
-        // REMEMBER! You can only use Windows Bitmap file with color depth of 1, 4, 8 or 24 bits with no compression!
-        display.println("Image open error");
-        display.display();
-    }
-    display.display();
+  // Give the connection a moment to settle before the download
+  delay(2000);
 
-    display.clearDisplay();
-    delay(3000);
+  // Download the picture and draw it with its top left corner at 0, 0, which fills the screen,
+  // because the picture is 600 x 448 pixels. The last value, true, turns on dithering. If the
+  // download or the drawing fails, say so.
+  if (!display.image.draw(pictureUrl, 0, 0, true)) {
+    display.println("Could not download the picture");
+  }
 
-    // Try to load image and display it on e-paper at position X=0, Y=100
-    // NOTE: Both drawJpegFromWeb methods allow for an optional fifth "invert" parameter. Setting this parameter to
-    // true will flip all colors on the image, making black white and white black. forth parameter will dither the
-    // image.
-    if (!display.image.draw("https://varipass.org/destination.jpg", 0, 25, true, false))
-    {
-        // If is something failed (wrong filename or format), write error message on the screen.
-        display.println("Image open error");
-        display.display();
-    }
-    display.display();
-
-    WiFi.mode(WIFI_OFF);
+  // Send the frame buffer to the screen, then turn the Wi-Fi off to save power
+  display.display();
+  WiFi.mode(WIFI_OFF);
 }
 
-void loop()
-{
-    // Nothing...
+// loop() runs over and over. This sketch has nothing to repeat.
+void loop() {
 }

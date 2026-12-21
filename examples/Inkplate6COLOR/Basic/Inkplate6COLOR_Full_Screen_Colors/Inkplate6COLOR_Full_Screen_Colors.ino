@@ -1,41 +1,23 @@
 /**
  **************************************************
  * @file        Inkplate6COLOR_Full_Screen_Colors.ino
- * @brief       Displays all supported Inkplate 6COLOR panel colors as vertical
- *              full-screen bars.
+ * @brief       Fill the screen of the Inkplate 6COLOR with its seven colours, as
+ *              full-height bars.
  *
- * @details     This example demonstrates the basic color capabilities of the
- *              Inkplate 6COLOR e-paper display. The sketch fills the screen
- *              with vertical color bars representing each color supported by
- *              the panel.
- *
- *              The display is divided into equal-width vertical regions and
- *              filled sequentially using the Inkplate color constants. This
- *              provides a quick visual reference for the available display
- *              palette and confirms that the panel is functioning correctly.
- *
- *              The example is useful for testing a newly assembled board,
- *              verifying panel color reproduction, or understanding the
- *              available color set when designing UI layouts. It performs a
- *              single full refresh and does not change afterwards; colour
- *              e-paper refreshes are slower than monochrome displays and should
- *              not be refreshed frequently in typical applications.
- *
- *              Expected output: full-screen vertical bars showing the Inkplate
- *              colour palette - black, white, green, blue, red, yellow and
- *              orange.
+ * @details     Connection: none, the screen is on the board. Power and upload
+ *              over USB-C.
  *
  * Requirements:
  * - Board:      Soldered Inkplate 6COLOR
  * - Hardware:   Inkplate 6COLOR, USB cable
- * - Extra:      none
- * - Serial:     not used in this example
+ * - Extra:      None
+ * - Serial:     Not required
  *
  * How to use:
  * 1) In Boards Manager -> Inkplate Boards, select "Soldered Inkplate 6COLOR"
  *    from Tools -> Board.
- * 2) Upload the sketch to the board.
- * 3) After initialization, the display is filled with vertical colour bars.
+ * 2) Upload the sketch to Inkplate 6COLOR.
+ * 3) The sketch runs as described above.
  *
  * @note        Quick start guide:
  *              https://docs.soldered.com/inkplate/6color/quick-start-guide/
@@ -44,39 +26,41 @@
  * @note        Looking to get support? Write on our community forum:
  *              https://community.soldered.com/
  *
- * @author      Soldered
- * @date        2021-09-27
+ * @author      Borna Zelenika @ soldered.com
+ * @date        2026-12-15
  * @license     GNU GPL V3
  **************************************************/
 
-#include "Inkplate.h"
-
+// Next 3 lines are a precaution, you can ignore those, and the example would also work without them
 #ifndef ARDUINO_INKPLATECOLOR
 #error "Wrong board selection for this example, please select Soldered Inkplate 6COLOR in the boards menu."
 #endif
 
-// Declare Inkplate object
+// Pull in the Inkplate library
+#include "Inkplate.h"
+
+// The object that stands for the screen
 Inkplate display;
 
-void setup()
-{
-    // Initialize Inkplate
-    display.begin();
+// setup() runs once, right after the board powers on or resets
+void setup() {
+  // Start the display
+  display.begin();
 
-    // Draw a full screen of all colors
-    display.fillRect(0, 0, 600 / 7 + 2, 448, INKPLATE_BLACK);
-    display.fillRect(1 * 600 / 7, 0, 600 / 7 + 2, 448, INKPLATE_WHITE);
-    display.fillRect(2 * 600 / 7, 0, 600 / 7 + 2, 448, INKPLATE_GREEN);
-    display.fillRect(3 * 600 / 7, 0, 600 / 7 + 2, 448, INKPLATE_BLUE);
-    display.fillRect(4 * 600 / 7, 0, 600 / 7 + 2, 448, INKPLATE_RED);
-    display.fillRect(5 * 600 / 7, 0, 600 / 7 + 2, 448, INKPLATE_YELLOW);
-    display.fillRect(6 * 600 / 7, 0, 600 / 7 + 2, 448, INKPLATE_ORANGE);
+  // Seven bars, each a seventh of the 600-pixel width and the full 448-pixel height.
+  // Each bar is 2 pixels wider than a seventh, so no white gap is left between two bars.
+  display.fillRect(0, 0, 600 / 7 + 2, 448, INKPLATE_BLACK);
+  display.fillRect(1 * 600 / 7, 0, 600 / 7 + 2, 448, INKPLATE_WHITE);
+  display.fillRect(2 * 600 / 7, 0, 600 / 7 + 2, 448, INKPLATE_GREEN);
+  display.fillRect(3 * 600 / 7, 0, 600 / 7 + 2, 448, INKPLATE_BLUE);
+  display.fillRect(4 * 600 / 7, 0, 600 / 7 + 2, 448, INKPLATE_RED);
+  display.fillRect(5 * 600 / 7, 0, 600 / 7 + 2, 448, INKPLATE_YELLOW);
+  display.fillRect(6 * 600 / 7, 0, 600 / 7 + 2, 448, INKPLATE_ORANGE);
 
-    // Show the Image on the screen
-    display.display();
+  // Send the frame buffer to the screen
+  display.display();
 }
 
-void loop()
-{
-    // Loop forever
+// loop() runs over and over. This sketch has nothing to repeat.
+void loop() {
 }

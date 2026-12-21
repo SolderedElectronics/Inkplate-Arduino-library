@@ -1,57 +1,22 @@
 /**
  **************************************************
  * @file        Inkplate6COLOR_HTTPS_POST_Request.ino
- * @brief       Connects Inkplate 6COLOR to Wi-Fi and sends periodic HTTPS POST
- *              requests with a JSON payload.
+ * @brief       Send the battery voltage of the Inkplate 6COLOR to a test server
+ *              in a POST request, and show the answer.
  *
- * @details     This example demonstrates how to use Inkplate 6COLOR for secure
- *              web API communication over HTTPS. The sketch connects to a Wi-Fi
- *              network, builds a small JSON document with ArduinoJson, and
- *              sends that JSON payload to a remote HTTPS endpoint using
- *              HTTPClient with a WiFiClientSecure transport.
- *
- *              The example uses the JSONPlaceholder test API, which is useful
- *              for learning and debugging POST request workflows because it
- *              returns realistic API-style responses without storing real data.
- *              This makes it a safe demo target for testing request formatting,
- *              headers, and response handling.
- *
- *              In this version, the TLS client uses client.setInsecure(), which
- *              disables certificate validation. That is convenient for demos,
- *              but it should not be used in production or security-sensitive
- *              deployments. For real services, use proper certificate validation
- *              or certificate pinning that matches the target host.
- *
- *              The display is not used in this example (no screen updates
- *              occur). JSON payload size affects RAM usage, so larger requests
- *              may require more careful buffer sizing on embedded targets, and
- *              repeated POST intervals should respect the target API's rate
- *              limits and service policies.
- *
- *              Expected output on Serial: Wi-Fi connection progress, the
- *              assigned IP address, the HTTP status code and the JSON response
- *              returned by the test API.
+ * @details     Connection: none. Needs a Wi-Fi network.
  *
  * Requirements:
  * - Board:      Soldered Inkplate 6COLOR
- * - Hardware:   Inkplate 6COLOR, USB cable
- * - Extra:      Wi-Fi connection
- * - Serial:     115200 baud
+ * - Hardware:   Inkplate 6COLOR, USB cable, Wi-Fi network
+ * - Extra:      Wi-Fi network name and password, set in the sketch
+ * - Serial:     Not required
  *
  * How to use:
  * 1) In Boards Manager -> Inkplate Boards, select "Soldered Inkplate 6COLOR"
  *    from Tools -> Board.
- * 2) Enter your Wi-Fi SSID and password in the sketch. Update the HTTPS API URL
- *    if you want to test against a different endpoint, and add API keys,
- *    authentication headers or extra JSON fields if your real service needs
- *    them.
- * 3) Upload the example to Inkplate 6COLOR.
- * 4) Open Serial Monitor at 115200 baud.
- * 5) The board connects to Wi-Fi and initializes a secure HTTP client.
- * 6) In loop(), the sketch builds a JSON payload and sends an HTTPS POST
- *    request to the configured API endpoint.
- * 7) The HTTP status code and returned response body are printed to Serial, and
- *    the process repeats after the configured delay.
+ * 2) Upload the sketch to Inkplate 6COLOR.
+ * 3) The sketch runs as described above.
  *
  * @note        Quick start guide:
  *              https://docs.soldered.com/inkplate/6color/quick-start-guide/
@@ -60,102 +25,117 @@
  * @note        Looking to get support? Write on our community forum:
  *              https://community.soldered.com/
  *
- * @author      Soldered
- * @date        2023-02-02
+ * @author      Borna Zelenika @ soldered.com
+ * @date        2026-12-15
  * @license     GNU GPL V3
  **************************************************/
+
 // Next 3 lines are a precaution, you can ignore those, and the example would also work without them
 #ifndef ARDUINO_INKPLATECOLOR
 #error "Wrong board selection for this example, please select Soldered Inkplate 6COLOR in the boards menu."
 #endif
 
-// Include needed libraries
-#include "ArduinoJson.h"
-#include "HTTPClient.h"
+// Pull in the libraries: Inkplate, the font file that sits next to this sketch, Wi-Fi, web requests and JSON
 #include "Inkplate.h"
-#include "WiFi.h"
+#include "SourceSans3_24.h"
+#include <WiFi.h>
 #include <WiFiClientSecure.h>
+#include <HTTPClient.h>
+#include <ArduinoJson.h>
 
-// Enter your WiFi credentials
-const char *ssid = "";
-const char *pass = "";
+// The name and the password of your Wi-Fi network
+#define ssid ""
+#define pass ""
 
-// Specify the API URL to send a POST request
-const char *apiUrl = "https://jsonplaceholder.typicode.com/posts";
+// The test server. It accepts what you send and answers as if it had saved it, but it keeps nothing.
+const char *serverUrl = "https://jsonplaceholder.typicode.com/posts";
 
-// Specify the delay time between 2 POST requests in milliseconds
-#define DELAY_BETWEEN_REQUESTS 10000
+// The object that stands for the screen
+Inkplate display;
 
-// Create objects from included libraries
-WiFiClientSecure client;
-HTTPClient http;
-Inkplate display; 
-
-void setup()
-{
-    // Init serial communication
-    Serial.begin(115200);
-
-    // Init the display
-    display.begin();
-    
-    // Connect to WiFi
-    WiFi.begin(ssid, pass);
-    Serial.println("Connecting to WiFi");
-    while (WiFi.status() != WL_CONNECTED)
-    {
-        Serial.print(".");
-        delay(500);
-    }
-    Serial.println();
-    Serial.print("Connected to WiFi with IP address ");
-    Serial.println(WiFi.localIP());
-
-    // Use https but don't use a certificate
-    client.setInsecure();
+// Stop with a message on the screen
+void fail(const char *message) {
+  display.println(message);
+  display.display();
+  while (true);
 }
 
-void loop()
-{
-    // Init HTTP client with secure wifi client and the API URL
-    http.begin(client, apiUrl);
+// setup() runs once, right after the board powers on or resets
+void setup() {
+  display.begin();
+  display.clearDisplay();
+  display.setFont(&SourceSans3_24);
+  display.setTextColor(INKPLATE_BLACK);
+  display.setTextSize(1);
+  display.setCursor(20, 20);
 
-    // Add header. In your case maybe you must add more depending on your API
-    http.addHeader("Content-Type", "application/json");
+  // Join the Wi-Fi network
+  WiFi.begin(ssid, pass);
+  while (WiFi.status() != WL_CONNECTED) {
+    delay(500);
+  }
 
-    // Create a JSON document for serializing data
-    const size_t CAPACITY = JSON_OBJECT_SIZE(1);
-    StaticJsonDocument<CAPACITY> doc;
+  // Read the battery voltage, as in T11
+  float voltage = display.readBattery();
 
-    // Convert the JSON document to a JSON object in order to add data
-    JsonObject object = doc.to<JsonObject>();
+  // Build the message to send: a JSON document with two names and their values
+  JsonDocument message;
+  message["title"] = "Inkplate battery";
+  message["body"] = String(voltage, 2) + " V";
+  String json;
+  serializeJson(message, json);
 
-    // Add data in the JSON object
-    object["title"] = "Hello Inkplate";
+  // Send it with a POST request. The header tells the server that the body is JSON.
+  // setInsecure() skips checking the server's certificate, which is fine for a test server
+  // but wrong for anything private.
+  WiFiClientSecure client;
+  client.setInsecure();
+  HTTPClient http;
+  http.begin(client, serverUrl);
+  http.addHeader("Content-Type", "application/json");
+  int status = http.POST(json);
 
-    // Serialize the JSON object with your data to a JSON document for sending
-    char jsonOutput[128];
-    serializeJson(doc, jsonOutput);
+  // A status code below 0 means the request never reached the server
+  if (status < 0) {
+    http.end();
+    fail("Could not reach the server");
+  }
 
-    // Send the POST request and save returned code
-    int httpCode = http.POST(String(jsonOutput));
+  // Read the answer: the server sends back what it received, and adds an id of its own
+  JsonDocument answer;
+  DeserializationError error = deserializeJson(answer, http.getString());
+  http.end();
+  if (error) {
+    fail("The answer was not JSON");
+  }
+  int id = answer["id"];
 
-    // If the code is smaller than 0, something went wrong
-    if (httpCode > 0)
-    {
-        // Get the string returned by the HTTPS request and print the response
-        String payload = http.getString();
-        Serial.println("Status code: " + String(httpCode));
-        Serial.println(payload);
+  // Draw the result: one line for each value, all in the same size
+  display.clearDisplay();
+  display.setTextSize(2);
 
-        // End connection
-        http.end();
-    }
-    else
-    {
-        Serial.println("Error on HTTPS request");
-    }
+  display.setTextColor(INKPLATE_BLUE);
+  display.setCursor(60, 56);
+  display.print("POST request");
 
-    // Wait for sending next request
-    delay(DELAY_BETWEEN_REQUESTS);
+  display.setTextColor(INKPLATE_BLACK);
+  display.setCursor(60, 156);
+  display.print("Sent: ");
+  display.print(voltage, 2);
+  display.print(" V");
+
+  display.setCursor(60, 236);
+  display.print("Status: ");
+  display.print(status);
+
+  display.setCursor(60, 316);
+  display.print("Server id: ");
+  display.print(id);
+
+  // Send the frame buffer to the screen
+  display.display();
+}
+
+// loop() runs over and over. This sketch has nothing to repeat.
+void loop() {
 }

@@ -71,6 +71,7 @@ static uint8_t SPECTRA133_REGISTER_PSR_V[2] = {0xDF, 0x6B};
 static uint8_t SPECTRA133_REGISTER_PWR_V[6] = {0x0F, 0x00, 0x28, 0x2C, 0x28, 0x38};
 static uint8_t SPECTRA133_REGISTER_POF_V[1] = {0x00};
 static uint8_t SPECTRA133_REGISTER_DRF_V[1] = {0x00};
+static uint8_t SPECTRA133_REGISTER_DRF_PARTIAL_V[1] = {0x01};
 static uint8_t SPECTRA133_REGISTER_PLL_V[1] = {0x08};
 static uint8_t SPECTRA133_REGISTER_CDI_V[1] = {0xF7};
 static uint8_t SPECTRA133_REGISTER_TCON_V[2] = {0x03, 0x03};

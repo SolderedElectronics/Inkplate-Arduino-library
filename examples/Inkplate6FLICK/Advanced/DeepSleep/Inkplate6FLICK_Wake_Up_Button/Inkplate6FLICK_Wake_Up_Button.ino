@@ -1,34 +1,24 @@
 /**
  **************************************************
  * @file        Inkplate6FLICK_Wake_Up_Button.ino
- * @brief       Wake-up button and timer deep sleep demo for Soldered Inkplate 6FLICK.
+ * @brief       Show the wake-up count and reason on the Inkplate 6FLICK, then
+ *              sleep.
  *
- * @details     Demonstrates how to wake the ESP32 from deep sleep using an
- *              external wake-up source (Inkplate wake-up button on GPIO36)
- *              and a fallback timer wake-up (30 seconds by default). After each
- *              wake-up, the example displays the boot count and the wake-up
- *              reason on the Inkplate e-paper screen.
- *
- *              With deep sleep, the program restarts from setup() after each
- *              wake-up. bootCount is stored in RTC memory (RTC_DATA_ATTR) to
- *              persist across sleep, and the example uses ext0 wake-up (single
- *              RTC-capable pin, level triggered). Expected output is a "Boot
- *              count" that increments after every wake-up cycle, with the
- *              wake-up reason shown as either button wake-up or timer wake-up.
+ * @details     Wakes on a 30 second timer or when the WakeUp button is pressed.
+ *              Connection: none, the button is on the board. Power and upload
+ *              over USB-C.
  *
  * Requirements:
  * - Board:      Soldered Inkplate 6FLICK
  * - Hardware:   Inkplate 6FLICK, USB cable
- * - Libraries:  Inkplate library
+ * - Extra:      None
+ * - Serial:     Not required
  *
  * How to use:
  * 1) In Boards Manager -> Inkplate Boards, select "Soldered Inkplate 6FLICK"
  *    from Tools -> Board.
  * 2) Upload the sketch to Inkplate 6FLICK.
- * 3) The device enters deep sleep after updating the display.
- * 4) Wake the device by pressing the wake-up button (GPIO36), or wait for the
- *    timer to trigger (30 s).
- * 5) On each wake-up, the display shows the boot count and wake-up reason.
+ * 3) The sketch runs as described above.
  *
  * @note        Quick start guide:
  *              https://docs.soldered.com/inkplate/6flick/quick-start-guide/
@@ -37,87 +27,76 @@
  * @note        Looking to get support? Write on our community forum:
  *              https://community.soldered.com/
  *
- * @author      Soldered Electronics
- * @date        2026-02-26
+ * @author      Borna Zelenika @ soldered.com
+ * @date        2026-12-03
  * @license     GNU GPL V3
  **************************************************/
 
 // Next 3 lines are a precaution, you can ignore those, and the example would also work without them
 #ifndef ARDUINO_INKPLATE6FLICK
-#error "Wrong board selection for this example, please select Soldered Inkplate 6FLICK"
+#error "Wrong board selection for this example, please select Soldered Inkplate 6FLICK in the boards menu."
 #endif
 
-#include <Inkplate.h>
+// Pull in the Inkplate library, then the font file that sits next to this sketch
+#include "Inkplate.h"
+#include "SourceSans3_24.h"
 
-// Conversion factor for micro seconds to seconds
+// Microseconds in one second
 #define uS_TO_S_FACTOR 1000000ULL
-// Time ESP32 will go to sleep (in seconds)
+
+// Seconds to sleep if nobody presses the button
 #define TIME_TO_SLEEP 30
 
-// Initiate Inkplate object
 Inkplate display(INKPLATE_1BIT);
 
-// Store int in rtc data, to remain persistent during deep sleep
-RTC_DATA_ATTR int bootCount = 0;
+// Survives deep sleep, like in T9
+RTC_DATA_ATTR int wakeCount = 0;
 
-void setup()
-{
-    Serial.begin(115200);
+void setup() {
+  display.begin();
+  wakeCount++;
 
-    display.begin();
+  // Draw the count and the reason
+  showInfo();
 
-    ++bootCount;
+  // Wake after 30 seconds...
+  esp_sleep_enable_timer_wakeup(TIME_TO_SLEEP * uS_TO_S_FACTOR);
 
-    // Our function declared below
-    displayInfo();
+  // ...or when GPIO 36, the WakeUp button, goes LOW
+  esp_sleep_enable_ext0_wakeup(GPIO_NUM_36, LOW);
 
-    // Go to sleep for TIME_TO_SLEEP seconds
-    esp_sleep_enable_timer_wakeup(TIME_TO_SLEEP * uS_TO_S_FACTOR);
-
-    // Enable wakeup from deep sleep on gpio 36 (wake button)
-    esp_sleep_enable_ext0_wakeup(GPIO_NUM_36, LOW);
-
-    // Go to sleep
-    esp_deep_sleep_start();
+  // Go to sleep. The sketch ends here.
+  esp_deep_sleep_start();
 }
 
-void loop()
-{
-    // Never here! If you use deep sleep, the whole program should be in setup() because the board restarts each
-    // time. loop() must be empty!
+void loop() {
 }
 
-// Function that will write number of boots and boot reason to screen
-void displayInfo()
-{
-    // First, lets delete everything from frame buffer
-    display.clearDisplay();
+// Write the wake-up count and the reason onto the screen
+void showInfo() {
+  display.clearDisplay();
+  display.setFont(&SourceSans3_24);
+  display.setTextSize(3);
 
-    // Set text cursor and size
-    display.setCursor(10, 280);
-    display.setTextSize(3);
+  display.setCursor(116, 298);
+  display.print("Wake-up number ");
+  display.println(wakeCount);
 
-    display.print(F("Boot count: "));
-    display.println(bootCount, DEC); // Print the number
+  display.setCursor(116, 388);
+  display.print("Woken by: ");
 
-    // Set next line cursor position
-    display.setCursor(10, 340);
+  // Ask the ESP32 what woke it up
+  esp_sleep_wakeup_cause_t reason = esp_sleep_get_wakeup_cause();
 
-    // Display wake up reason
-    esp_sleep_wakeup_cause_t wakeup_reason;
-    wakeup_reason = esp_sleep_get_wakeup_cause();
-    switch (wakeup_reason)
-    {
-    case ESP_SLEEP_WAKEUP_EXT0:
-        display.println("Wakeup caused by WakeUp button");
-        break;
-    case ESP_SLEEP_WAKEUP_TIMER:
-        display.println("Wakeup caused by timer");
-        break;
-    default:
-        display.println("Wakeup was not caused by deep sleep");
-        break;
-    }
+  if (reason == ESP_SLEEP_WAKEUP_EXT0) {
+    display.print("WakeUp button");
+  } else if (reason == ESP_SLEEP_WAKEUP_TIMER) {
+    display.print("timer");
+  } else {
+    // The first power-up is not a wake-up from sleep
+    display.print("power-up");
+  }
 
-    display.display();
+  // A full refresh
+  display.display();
 }
