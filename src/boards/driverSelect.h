@@ -50,6 +50,8 @@
 #elif defined(ARDUINO_INKPLATE2)
 #define USE_COLOR_IMAGE
 #include "boards/Inkplate2/Inkplate2Driver.h"
+#elif defined(ARDUINO_ESP32S3_DEV)
+#include "boards/Inkplate3/Inkplate3Driver.h"
 #else
 #error "Board not selected!"
 #endif

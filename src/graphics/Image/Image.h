@@ -20,6 +20,11 @@
     !defined(ARDUINO_INKPLATE7SPECTRA)
 #include "../../features/SdFat/SdFat.h"
 #include "ImageDitherKernels.h"
+
+// Longest image row the buffers must hold, boards with a portrait native panel override it
+#ifndef IMAGE_ROW_MAX
+#define IMAGE_ROW_MAX E_INK_WIDTH
+#endif
 #include "WiFi.h"
 
 class Inkplate;
@@ -131,7 +136,7 @@ class Image
     static const uint8_t ditherRowCount = 4;
     static const uint8_t ditherRowMask = ditherRowCount - 1;
     // Error row width, panel plus a margin for the kernel. Wider images are clipped by the dither.
-    static constexpr int ditherRowWidth = E_INK_WIDTH + 20;
+    static constexpr int ditherRowWidth = IMAGE_ROW_MAX + 20;
     static int16_t (*ditherBuffer)[ditherRowWidth];
     static constexpr size_t ditherBufferSizeBytes = ditherRowCount * ditherRowWidth * sizeof(int16_t);
     static uint32_t *ditherPalette; // 8 bit colors, in color, 3x8 bit colors

@@ -14,9 +14,9 @@
  * @authors     Soldered
  ***************************************************/
 
-#include "UtilI2S.h"
 #include "../../boards/driverSelect.h"
 #ifdef USES_I2S
+#include "UtilI2S.h"
 /**
  * @brief       Function Intializes I2S driver of the ESP32
  *

@@ -37,5 +37,7 @@
 #include "boards/Inkplate6COLOR/Inkplate6COLORDriver.h"
 #elif defined(ARDUINO_INKPLATE2)
 #include "boards/Inkplate2/Inkplate2Driver.h"
+#elif defined(ARDUINO_ESP32S3_DEV)
+#include "boards/Inkplate3/Inkplate3Driver.h"
 #endif
 #endif
